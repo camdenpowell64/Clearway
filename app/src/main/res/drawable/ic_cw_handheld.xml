@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Sleek handheld console frame (outer ink within [5.4, 42.6] x [12.4, 35.6]) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M13.5,14.0 H34.5 A6.5,6.5 0 0,1 41.0,20.5 V27.5 A6.5,6.5 0 0,1 34.5,34.0 H13.5 A6.5,6.5 0 0,1 7.0,27.5 V20.5 A6.5,6.5 0 0,1 13.5,14.0 Z" />
+    <!-- Inner screen dividers -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M16.4,15.2 V32.8 M31.6,15.2 V32.8" />
+    <!-- Left grip D-pad cross (centered at x=11.8 with clean clearance from walls) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.1"
+        android:strokeLineCap="round"
+        android:pathData="M11.8,22.1 V25.9 M9.9,24.0 H13.7" />
+    <!-- Right grip buttons (centered at x=36.2 with clean clearance) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M36.2,19.9 A1.4,1.4 0 1,0 36.2,22.7 A1.4,1.4 0 1,0 36.2,19.9 Z M36.2,25.3 A1.4,1.4 0 1,0 36.2,28.1 A1.4,1.4 0 1,0 36.2,25.3 Z" />
+</vector>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Refined 2x2 rounded-square grid (outer ink within [5.5, 42.5]) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10.4,7.2 H17.0 A3.2,3.2 0 0,1 20.2,10.4 V17.0 A3.2,3.2 0 0,1 17.0,20.2 H10.4 A3.2,3.2 0 0,1 7.2,17.0 V10.4 A3.2,3.2 0 0,1 10.4,7.2 Z M31.0,7.2 H37.6 A3.2,3.2 0 0,1 40.8,10.4 V17.0 A3.2,3.2 0 0,1 37.6,20.2 H31.0 A3.2,3.2 0 0,1 27.8,17.0 V10.4 A3.2,3.2 0 0,1 31.0,7.2 Z M10.4,27.8 H17.0 A3.2,3.2 0 0,1 20.2,31.0 V37.6 A3.2,3.2 0 0,1 17.0,40.8 H10.4 A3.2,3.2 0 0,1 7.2,37.6 V31.0 A3.2,3.2 0 0,1 10.4,27.8 Z M31.0,27.8 H37.6 A3.2,3.2 0 0,1 40.8,31.0 V37.6 A3.2,3.2 0 0,1 37.6,40.8 H31.0 A3.2,3.2 0 0,1 27.8,37.6 V31.0 A3.2,3.2 0 0,1 31.0,27.8 Z" />
+</vector>

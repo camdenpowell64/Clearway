@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Sleek modern laptop silhouette (distinct from TV, outer ink within [5.3, 42.7]) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M13.2,12.2 H34.8 A2.7,2.7 0 0,1 37.5,14.9 V30.5 H10.5 V14.9 A2.7,2.7 0 0,1 13.2,12.2 Z" />
+    <!-- Slim tapered base deck -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:pathData="M7.2,35.2 H40.8" />
+</vector>

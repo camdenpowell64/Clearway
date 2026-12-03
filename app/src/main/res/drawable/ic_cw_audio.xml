@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Sleek speaker & sound waves (optically centered within [6.8, 41.2] x [10.4, 37.6]) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10.2,18.8 H16.0 L24.5,12.2 V35.8 L16.0,29.2 H10.2 A1.7,1.7 0 0,1 8.5,27.5 V20.5 A1.7,1.7 0 0,1 10.2,18.8 Z" />
+    <!-- Concentric soundwave arcs -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M30.5,18.4 A8.0,8.0 0 0,1 30.5,29.6 M35.6,14.2 A13.8,13.8 0 0,1 35.6,33.8" />
+</vector>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Sleek ergonomic controller silhouette (outer ink within [5.4, 42.6] x [11.8, 36.7]) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16.5,13.8 H31.5 C36.2,13.8 38.8,16.6 39.8,21.5 L40.9,29.0 C41.6,33.2 39.0,36.1 35.9,35.2 C33.9,34.6 32.6,32.5 31.4,30.2 L30.6,28.8 H17.4 L16.6,30.2 C15.4,32.5 14.1,34.6 12.1,35.2 C9.0,36.1 6.4,33.2 7.1,29.0 L8.2,21.5 C9.2,16.6 11.8,13.8 16.5,13.8 Z" />
+    <!-- Crisp D-pad inside left cavity -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M16.3,18.7 V24.5 M13.4,21.6 H19.2" />
+    <!-- Clean diamond face buttons inside right cavity -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M31.7,17.6 A1.45,1.45 0 1,0 31.7,20.5 A1.45,1.45 0 1,0 31.7,17.6 Z M31.7,22.7 A1.45,1.45 0 1,0 31.7,25.6 A1.45,1.45 0 1,0 31.7,22.7 Z M29.15,20.15 A1.45,1.45 0 1,0 29.15,23.05 A1.45,1.45 0 1,0 29.15,20.15 Z M34.25,20.15 A1.45,1.45 0 1,0 34.25,23.05 A1.45,1.45 0 1,0 34.25,20.15 Z" />
+</vector>

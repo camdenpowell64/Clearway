@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Clearway</string>
+    <string name="power_service_label">Clearway power control</string>
+    <string name="power_service_description">Allows Clearway to put the TV into standby and return home when an HDMI input loses signal. Reads text only from TV system input apps while Clearway is not on screen.</string>
+</resources>

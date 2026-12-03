@@ -1,0 +1,67 @@
+# Third-Party Media Licenses
+
+Clearway source code is licensed under the MIT License (`LICENSE`). Bundled Inter fonts are licensed under the SIL Open Font License 1.1 (`INTER_OFL_LICENSE.txt`).
+
+The bundled photo themes in `app/src/main/assets/themes/` are individually licensed under **U.S. Government Public Domain**, **CC0 1.0 Universal**, **CC BY 2.0**, or **CC BY 4.0** as detailed below.
+
+**Modifications applied to bundled photos:** Each image has been resized/cropped (or padded on dark edges) to 1920x1080 WebP; per-photo legibility scrims and frosted glass refraction are applied dynamically at decode time.
+
+- CC BY 4.0 License: https://creativecommons.org/licenses/by/4.0/
+- CC BY 2.0 License: https://creativecommons.org/licenses/by/2.0/
+- CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+
+## Earth Theme (`app/src/main/assets/themes/earth/`)
+
+| File | Title | Credit / Attribution | License | Source |
+|---|---|---|---|---|
+| `01.webp` | New York City at Night from the ISS (ISS035-E-008056) | NASA (ISS Expedition 35) | Public Domain (U.S. Government) | https://unsplash.com/photos/_SFJhRPzJHs |
+| `02.webp` | Earth as Art — Landsat Satellite Terrain | U.S. Geological Survey (USGS) | Public Domain (U.S. Government) | https://unsplash.com/photos/i2h8BP3Mzho |
+| `03.webp` | Toronto Skyline Aerial | Devin McGloin (pre-June 5, 2017 Unsplash / Wikimedia Commons) | CC0 1.0 Universal | https://unsplash.com/photos/iVguHY5hPXs |
+| `04.webp` | Moscow Aerial View | Astemir Almov (pre-June 5, 2017 Unsplash / Wikimedia Commons) | CC0 1.0 Universal | https://unsplash.com/photos/-kgrPSetNW8 |
+| `05.webp` | Khau Pha Pass Rice Terraces, Vietnam | Doan Tuan (pre-June 5, 2017 Unsplash / Wikimedia Commons) | CC0 1.0 Universal | https://unsplash.com/photos/3QFQOxGCVmE |
+| `06.webp` | Van Gogh from Space (Gotland Island Phytoplankton, Landsat) | USGS / NASA Landsat (Earth as Art 3) | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Van_Gogh_from_Space.jpg |
+| `07.webp` | Desert Patterns (Landsat Earth as Art) | USGS / NASA Landsat | Public domain | https://commons.wikimedia.org/wiki/File:Desert_Patterns_(5182689540).jpg |
+| `08.webp` | Nile River and Delta at Night (ISS029-E-031157) | NASA (ISS Expedition 29) | Public domain | https://commons.wikimedia.org/wiki/File:Iss029e031157.jpg |
+| `09.webp` | Glacial Lakes of Patagonia from Orbit | NASA (ISS Expedition 40) | Public domain | https://commons.wikimedia.org/wiki/File:ISS-40_Glacial_lakes_of_Patagonia.jpg |
+| `10.webp` | Richat Structure, Eye of the Sahara | NASA (ISS Expedition 42) | Public domain | https://commons.wikimedia.org/wiki/File:ISS-42_Richat_Structure,_Eye_of_the_Sahara.jpg |
+| `11.webp` | Glacier National Park — Mountain Range at Sunset | National Park Service (NPS) | Public domain | https://commons.wikimedia.org/wiki/File:Mountain_Range_-_Sunset.jpg |
+| `12.webp` | Yellowstone River and Hayden Valley in Winter | National Park Service (NPS) | Public domain | https://commons.wikimedia.org/wiki/File:Yellowstone_River_and_Hayden_Valley_in_winter,_Yellowstone_National_Park_(99984dbf-722b-4c4d-8fdb-4cbbda01eba8).jpg |
+| `13.webp` | Acadia National Park — Echo Lake from Beech Cliff Trail | National Park Service (NPS) | Public domain | https://commons.wikimedia.org/wiki/File:Acadia_National_Park,_Echo_Lake_from_Beech_Cliff_Trail.jpg |
+| `14.webp` | Grand Canyon South Rim at Sunset | Mgimelfarb | CC0 | https://commons.wikimedia.org/wiki/File:Grand_Canyon_South_Rim_at_Sunset.jpg |
+| `15.webp` | Half Dome, Yosemite National Park | Christoffer G. Thomsen | CC0 | https://commons.wikimedia.org/wiki/File:Half-dome.jpg |
+| `16.webp` | Seceda Above the Clouds, Dolomites | 958s | CC0 | https://commons.wikimedia.org/wiki/File:Seceda_above_the_clouds.jpg |
+| `17.webp` | Kirkjufell, Iceland | Jakub Hałun | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Kirkjufell,_Iceland,_20240714_1631_0713.jpg |
+| `18.webp` | Moraine Lake, Banff National Park | Ashish Pithadiya Photography | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Moraine_Lake_-_Banff_National_Park_-_Alberta.jpg |
+| `19.webp` | The Dolomites from Seceda | BobTanGo | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:The_Dolomites_from_Seceda.jpg |
+
+## Space Theme (`app/src/main/assets/themes/space/`)
+
+| File | Title | Credit / Attribution | License | Source |
+|---|---|---|---|---|
+| `01.webp` | Full Earth and Airglow (Artemis II) | NASA (Artemis II, April 2026) | Public Domain (U.S. Government) | https://images.nasa.gov/ |
+| `02.webp` | Full Moon from Orion (Artemis II) | NASA (Artemis II, April 2026) | Public Domain (U.S. Government) | https://images.nasa.gov/ |
+| `03.webp` | Earth Over the Lunar Far-Side Limb (Artemis II) | NASA (Artemis II, April 2026) | Public Domain (U.S. Government) | https://images.nasa.gov/ |
+| `04.webp` | Orion Spacecraft with Crescent Moon and Earth (Artemis II) | NASA / ESA (Artemis II, April 2026) | Public Domain (U.S. Government) | https://images.nasa.gov/ |
+| `05.webp` | Earthset Behind the Moon (art002e009288) | NASA (Artemis II, April 2026) | Public Domain (U.S. Government) | https://images.nasa.gov/details/art002e009288 |
+| `06.webp` | Earth Partially Occulted by the Lunar Limb (Artemis II) | NASA (Artemis II, April 2026) | Public Domain (U.S. Government) | https://images.nasa.gov/ |
+| `07.webp` | Deep-Space Total Solar Eclipse (art002e009301) | NASA (Artemis II, April 2026) | Public Domain (U.S. Government) | https://images.nasa.gov/details/art002e009301 |
+| `08.webp` | Solar Corona Around the Dark Lunar Limb (Artemis II) | NASA (Artemis II, April 2026) | Public Domain (U.S. Government) | https://images.nasa.gov/ |
+| `09.webp` | Hubble's View of Jupiter and Europa in August 2020 | NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley), and the OPAL team | CC BY 4.0 | https://esahubble.org/images/heic2017a/ |
+| `10.webp` | Tapestry of Blazing Starbirth | NASA, ESA, and STScI | CC BY 4.0 | https://esahubble.org/images/heic2007a/ |
+| `11.webp` | Westerlund 2 — Hubble's 25th Anniversary Image | NASA, ESA, the Hubble Heritage Team (STScI/AURA), A. Nota (ESA/STScI), and the Westerlund 2 Science Team | CC BY 4.0 | https://esahubble.org/images/heic1509a/ |
+| `12.webp` | Antennae Galaxies Reloaded | ESA/Hubble & NASA | CC BY 4.0 | https://esahubble.org/images/potw1345a/ |
+| `13.webp` | Hubble Ultra Deep Field | NASA, ESA, S. Beckwith (STScI) and the HUDF Team | CC BY 4.0 | https://esahubble.org/images/heic0406a/ |
+| `14.webp` | The Stellar Forge (NGC 1792) | ESA/Hubble & NASA, J. Lee; Acknowledgement: Leo Shatz | CC BY 4.0 | https://esahubble.org/images/potw2049a/ |
+| `15.webp` | Saturn Portrait (OPAL) | NASA, ESA, A. Simon (GSFC), and M. H. Wong (UC Berkeley) | CC BY 4.0 | https://esahubble.org/images/heic1917a/ |
+| `16.webp` | The Whirlpool Galaxy (M51) | NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA) | CC BY 4.0 | https://esahubble.org/images/heic0506a/ |
+| `17.webp` | Close-Up of the Tarantula Nebula | NASA, ESA | CC BY 4.0 | https://esahubble.org/images/heic1105a/ |
+| `18.webp` | Mystic Mountain in the Carina Nebula | NASA, ESA, M. Livio and the Hubble 20th Anniversary Team (STScI) | CC BY 4.0 | https://esahubble.org/images/heic1007a/ |
+| `19.webp` | Galactic Wreckage in Stephan's Quintet | NASA, ESA and the Hubble SM4 ERO Team | CC BY 4.0 | https://esahubble.org/images/heic0910i/ |
+| `20.webp` | Starburst Galaxy Messier 82 | NASA, ESA, and The Hubble Heritage Team (STScI/AURA); Acknowledgement: J. Gallagher, M. Mountain, P. Puxley | CC BY 4.0 | https://esahubble.org/images/heic0604a/ |
+| `21.webp` | Revisiting the Veil Nebula | NASA, ESA, Hubble Heritage Team | CC BY 4.0 | https://esahubble.org/images/heic1520a/ |
+| `22.webp` | Spiral, Elliptical, Irregular (IC 10) | NASA, ESA and F. Bauer | CC BY 4.0 | https://esahubble.org/images/potw1924a/ |
+| `23.webp` | A Spiral in Profile (NGC 3717) | ESA/Hubble & NASA, D. Rosario | CC BY 4.0 | https://esahubble.org/images/potw1940a/ |
+| `24.webp` | Cosmic Cliffs in the Carina Nebula (JWST NIRCam) | NASA, ESA, CSA, and STScI | CC BY 4.0 | https://esawebb.org/images/weic2205a/ |
+| `25.webp` | Southern Ring Nebula (JWST NIRCam) | NASA, ESA, CSA, and STScI | CC BY 4.0 | https://esawebb.org/images/weic2207a/ |
+| `26.webp` | Apollo 8 Earthrise (AS08-14-2383) | NASA (Bill Anders / Apollo 8) | Public Domain (U.S. Government) | https://commons.wikimedia.org/wiki/File:NASA_Earthrise_AS08-14-2383_Apollo_8_1968-12-24.jpg |
+| `27.webp` | A Moment with the Moon — Orientale Basin (art002e009277) | NASA (Artemis II, April 2026) | Public Domain (U.S. Government) | https://images.nasa.gov/details/art002e009277 |

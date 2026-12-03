@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Sleek optical media disc (outer ink within [6.8, 41.2]) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4"
+        android:pathData="M24,8.5 A15.5,15.5 0 1,0 24,39.5 A15.5,15.5 0 1,0 24,8.5 Z" />
+    <!-- Inner spindle hub ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.8"
+        android:pathData="M24,19.2 A4.8,4.8 0 1,0 24,28.8 A4.8,4.8 0 1,0 24,19.2 Z" />
+    <!-- Subtle disc surface sheen arcs -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M14.8,20.2 A10.0,10.0 0 0,1 20.2,14.8 M33.2,27.8 A10.0,10.0 0 0,1 27.8,33.2" />
+</vector>

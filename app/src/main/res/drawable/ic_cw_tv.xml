@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Sleek thin-bezel TV display (outer ink within [5.8, 42.2] x [9.8, 38.9]) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10.7,11.5 H37.3 A3.2,3.2 0 0,1 40.5,14.7 V29.3 A3.2,3.2 0 0,1 37.3,32.5 H10.7 A3.2,3.2 0 0,1 7.5,29.3 V14.7 A3.2,3.2 0 0,1 10.7,11.5 Z" />
+    <!-- Refined center neck & base -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M24.0,32.5 V37.2 M16.8,37.2 H31.2" />
+</vector>

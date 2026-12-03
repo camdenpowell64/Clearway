@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Sleek hollow chamfered HDMI receptacle (outer ink within [5.8, 42.2] x [13.8, 34.2]) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10.0,15.5 H38.0 A2.5,2.5 0 0,1 40.5,18.0 V25.4 A2.0,2.0 0 0,1 39.6,27.1 L35.2,31.5 A2.5,2.5 0 0,1 33.4,32.3 H14.6 A2.5,2.5 0 0,1 12.8,31.5 L8.4,27.1 A2.0,2.0 0 0,1 7.5,25.4 V18.0 A2.5,2.5 0 0,1 10.0,15.5 Z" />
+    <!-- Clean inner contact bar -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.1"
+        android:strokeLineCap="round"
+        android:pathData="M14.2,23.5 H33.8" />
+</vector>

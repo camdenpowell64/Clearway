@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Sleek hollow rounded-square streaming box (outer ink within [7.3, 40.7]) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16.5,9.0 H31.5 A7.5,7.5 0 0,1 39.0,16.5 V31.5 A7.5,7.5 0 0,1 31.5,39.0 H16.5 A7.5,7.5 0 0,1 9.0,31.5 V16.5 A7.5,7.5 0 0,1 16.5,9.0 Z" />
+    <!-- Crisp optically-centered play triangle -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M20.8,18.2 L30.4,24.0 L20.8,29.8 Z" />
+</vector>

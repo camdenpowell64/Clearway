@@ -1,0 +1,93 @@
+{
+ "_help": "mode cover: scale to fill 1920x1080 and crop; fx/fy 0-1 = CSS object-position (0 left/top, 1 right/bottom), zoom >=1 magnifies (never past 1.5x of the source). mode pad: the whole source is scaled so it spans w of the frame width, source point anchor (0-1) is placed at frame point at (0-1), the rest is the image's own near-black; fails if an image edge inside the frame is not black.",
+ "earth": {
+  "name": "Earth",
+  "accentMode": "perPhoto",
+  "exclude": {},
+  "images": {}
+ },
+ "space": {
+  "name": "Space",
+  "accentMode": "starlight",
+  "exclude": {},
+  "images": {
+   "1.png": {
+    "mode": "pad",
+    "w": 0.55,
+    "anchor": [0.477, 0.41],
+    "at": [0.82, 0.46],
+    "note": "Earth moved to the right third",
+    "feather": 120
+   },
+   "2.png": {
+    "mode": "pad",
+    "w": 0.74,
+    "anchor": [0.54, 0.55],
+    "at": [0.8, 0.5],
+    "note": "full Moon moved right"
+   },
+   "3.png": {
+    "mode": "cover",
+    "fy": 0.0
+   },
+   "4.png": {
+    "mode": "cover",
+    "fy": 0.4
+   },
+   "5.png": {
+    "mode": "cover",
+    "fy": 0.0,
+    "note": "top-aligned so Earth sits below the clock"
+   },
+   "6.png": {
+    "mode": "pad",
+    "w": 0.875,
+    "anchor": [0.46, 0.47],
+    "at": [0.78, 0.5],
+    "note": "crescent moved right"
+   },
+   "7.png": {
+    "mode": "pad",
+    "w": 0.69,
+    "anchor": [0.41, 0.5],
+    "at": [0.76, 0.5],
+    "note": "eclipse moved right",
+    "feather": 260
+   },
+   "8.png": {
+    "mode": "cover",
+    "fy": 0.5
+   },
+   "9.jpg": {
+    "mode": "pad",
+    "w": 0.4,
+    "anchor": [0.52, 0.5],
+    "at": [0.8, 0.5],
+    "note": "Jupiter moved right"
+   },
+   "10.jpg": {
+    "mode": "cover",
+    "fy": 0.35
+   },
+   "15.jpg": {
+    "mode": "pad",
+    "w": 0.38,
+    "anchor": [0.5, 0.5],
+    "at": [0.8, 0.52],
+    "note": "Saturn moved right"
+   },
+   "18.jpg": {
+    "mode": "cover",
+    "fy": 0.4
+   },
+   "28.jpg": {
+    "mode": "cover",
+    "fy": 0.5
+   }
+  },
+  "starlight": {
+   "hue": 245,
+   "chroma": 0.5
+  }
+ }
+}
