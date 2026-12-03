@@ -23,8 +23,7 @@ object PillLensState {
     @JvmField var heightScale = 1f
     @JvmField var alpha = 1f
     @JvmField var dockWidthDp = dockWidthFor(3).value
-    @JvmField val version = androidx.compose.runtime.mutableIntStateOf(0)
-    @JvmField var ticks = 0
+    @JvmField val liveProvider = androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
 }
 
 internal class RoundRectSdf {
@@ -105,6 +104,7 @@ class Lensing(private val density: Float) {
     }
 
     private fun updateGeometry(areaWidth: Float) {
+        PillLensState.liveProvider.value?.invoke()
         val dockWidthDp = PillLensState.dockWidthDp
         val dockWidthPx = dockWidthDp * density
         dl = (areaWidth - dockWidthPx) / 2f

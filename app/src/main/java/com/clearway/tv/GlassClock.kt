@@ -195,6 +195,8 @@ object GlassClock {
         val width = base.measureText(text)
         val capRect = Rect().also { base.getTextBounds("0", 0, 1, it) }
         val capHeight = -capRect.top.toFloat()
+        val colonRect = Rect().also { base.getTextBounds(":", 0, 1, it) }
+        val colonShiftY = ((capRect.top + capRect.bottom) - (colonRect.top + colonRect.bottom)) / 2f
         val full = style == ClockStyle.FULL_GLASS
         val shadowBlur = if (full) CLOCK_FULL_SHADOW_BLUR_PX else CLOCK_GLASS_SHADOW_BLUR_PX
         val shadowAlpha = if (full) CLOCK_FULL_SHADOW_ALPHA else CLOCK_GLASS_SHADOW_ALPHA
@@ -205,10 +207,16 @@ object GlassClock {
         val ox = pad.toFloat()
         val by = pad - fm.ascent
 
-        // Glyph outline at origin (0, 0), corners softened. getTextPath goes through the same Minikin layout as drawText,
-        // so letter spacing and tnum are honoured and the positions match the plain text. Radius 0 leaves it untouched.
+        // Glyph outline at origin (0, 0), corners softened. Colon is optically centered on digit cap-height (iOS Lock Screen style).
         val glyphPath = Path()
-        base.getTextPath(text, 0, text.length, 0f, 0f, glyphPath)
+        val chPath = Path()
+        for (i in text.indices) {
+            val gx = base.getRunAdvance(text, 0, text.length, 0, text.length, false, i)
+            val gy = if (text[i] == ':') colonShiftY else 0f
+            chPath.reset()
+            base.getTextPath(text, i, i + 1, gx, gy, chPath)
+            glyphPath.addPath(chPath)
+        }
         // Only used for the FULL_GLASS lens clip and the bounds; the layers use the rounded masks.
         val shapePath = if (cornerPx > 0f) Path().also { dst ->
             Paint(Paint.ANTI_ALIAS_FLAG).apply { pathEffect = CornerPathEffect(cornerPx) }.getFillPath(glyphPath, dst)
@@ -220,16 +228,18 @@ object GlassClock {
         class Placed(val e: GlyphEntry, val x: Int, val y: Int)
         val placed: List<Placed> = run {
             val list = ArrayList<Placed>()
-            val iy = floor(by).toInt()
-            val fy = by - iy
             val cfg = "$sizePx|$letterSpacingEm|$CLOCK_ROUND_RADIUS_PX|$CLOCK_ROUND_EDGE_PX"
             val reach = maxOf(rimShift, CLOCK_GLASS_SHADOW_DY_PX)
             for (i in text.indices) {
                 val x = ox + base.getRunAdvance(text, 0, text.length, 0, text.length, false, i)
+                val y = by + if (text[i] == ':') colonShiftY else 0f
                 var ix = floor(x).toInt()
                 var q = Math.round((x - ix) * GLYPH_SUBPX).toInt()
                 if (q == GLYPH_SUBPX) { ix++; q = 0 }
-                val e = glyphEntry("$cfg|${text[i]}|$q") { buildGlyph(base, text[i], q / GLYPH_SUBPX.toFloat(), fy, reach) }
+                val iy = floor(y).toInt()
+                val fy = y - iy
+                val qy = Math.round(fy * GLYPH_SUBPX).toInt()
+                val e = glyphEntry("$cfg|${text[i]}|$q|$qy") { buildGlyph(base, text[i], q / GLYPH_SUBPX.toFloat(), fy, reach) }
                 list += Placed(e, ix, iy)
             }
             list

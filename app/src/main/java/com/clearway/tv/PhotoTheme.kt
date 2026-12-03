@@ -3,8 +3,10 @@ package com.clearway.tv
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -71,6 +73,7 @@ class DockGlassPatch(val bitmap: Bitmap, val x: Int, val y: Int) {
 
 class PhotoFrame(val bitmap: Bitmap, val palette: ThemePalette, val index: Int, dockPatchInit: DockGlassPatch? = null) {
     val image: ImageBitmap = bitmap.asImageBitmap()
+    val shader: BitmapShader by lazy { BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
     var dockPatch by mutableStateOf(dockPatchInit)
     fun free() {
         dockPatch?.free()
@@ -311,20 +314,34 @@ object PhotoBg {
         return DockGlassPatch(patchBmp, x0, y0)
     }
 
-    private val warpCrops = arrayOfNulls<Bitmap>(4)
-    private val warpCanvases = arrayOfNulls<android.graphics.Canvas>(4)
-    private var warpVerts: FloatArray? = null
+    private const val WARP_COLS = 14
+    private const val WARP_ROWS = 10
+    private const val WARP_VERT_COUNT = (WARP_COLS + 1) * (WARP_ROWS + 1) * 2
+    private val warpVerts = FloatArray(WARP_VERT_COUNT)
+    private val warpTexs = FloatArray(WARP_VERT_COUNT)
+    private val warpIndices = ShortArray(WARP_COLS * WARP_ROWS * 6).also { idx ->
+        var k = 0
+        val stride = WARP_COLS + 1
+        for (j in 0 until WARP_ROWS) {
+            for (i in 0 until WARP_COLS) {
+                val tl = (j * stride + i).toShort()
+                val tr = (tl + 1).toShort()
+                val bl = (tl + stride).toShort()
+                val br = (bl + 1).toShort()
+                idx[k++] = tl; idx[k++] = tr; idx[k++] = bl
+                idx[k++] = tr; idx[k++] = br; idx[k++] = bl
+            }
+        }
+    }
     private val warpSdf = RoundRectSdf()
     private val warpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val warpPath = android.graphics.Path()
     private val warpRect = RectF()
-    private val warpSrc = android.graphics.Rect()
-    private val warpDst = android.graphics.Rect()
-    private const val WARP_CELL = 20
 
-    fun drawPillWarp(canvas: android.graphics.Canvas, src: Bitmap, areaWidthPx: Float, next: Bitmap? = null, t: Float = 1f, alphaMul: Float = 1f) {
+    fun drawPillWarp(canvas: android.graphics.Canvas, src: PhotoFrame, areaWidthPx: Float, areaHeightPx: Float, next: PhotoFrame? = null, t: Float = 1f, alphaMul: Float = 1f) {
         val cx = PillLensState.cx
-        if (cx.isNaN() || PillLensState.alpha < 0.5f || alphaMul <= 0.001f) return
+        val pillAlpha = PillLensState.alpha * alphaMul
+        if (cx.isNaN() || pillAlpha <= 0.001f) return
         val d = areaWidthPx / 960f
         val dockL = (960f - PillLensState.dockWidthDp) / 2f * d
         val centerY = (DOCK_TOP_Y.value + DOCK_INSET.value + DOCK_CELL_HEIGHT.value / 2f) * d
@@ -335,18 +352,17 @@ object PhotoBg {
         val r = PILL_CORNER.value * d
         val bz = LENS_BEZEL_DP * d * LENS_PILL_K
         val pk = PHOTO_GLASS_PEAK_DP * d * LENS_PILL_K
-        val fixedW = (320f * d / 2f).toInt().coerceAtLeast(128)
-        val fixedH = (288f * d / 2f).toInt().coerceAtLeast(128)
-        warpGlass(canvas, src, pl, pt, pl + pw, pt + ph, r, bz, pk, alphaMul, 0, fixedW, fixedH)
-        if (next != null && t > 0f) warpGlass(canvas, next, pl, pt, pl + pw, pt + ph, r, bz, pk, t * alphaMul, 1, fixedW, fixedH)
+        warpGlass(canvas, src, pl, pt, pl + pw, pt + ph, r, bz, pk, pillAlpha, areaWidthPx, areaHeightPx)
+        if (next != null && t > 0f) warpGlass(canvas, next, pl, pt, pl + pw, pt + ph, r, bz, pk, t * pillAlpha, areaWidthPx, areaHeightPx)
     }
 
     private val darkPaint = Paint().apply { color = android.graphics.Color.BLACK }
 
-    fun drawTopPill(canvas: android.graphics.Canvas, f: PhotoFrame, R: RectF, d: Float, next: PhotoFrame? = null, t: Float = 1f, alphaMul: Float = 1f) {
+    fun drawTopPill(canvas: android.graphics.Canvas, f: PhotoFrame, R: RectF, areaWidthPx: Float, areaHeightPx: Float, next: PhotoFrame? = null, t: Float = 1f, alphaMul: Float = 1f) {
         if (alphaMul <= 0.001f) return
-        warpGlass(canvas, f.bitmap, R.left, R.top, R.right, R.bottom, R.height() / 2f, PHOTO_PILL_BEZEL_DP * d, PHOTO_PILL_PEAK_DP * d, alphaMul, 2)
-        if (next != null && t > 0f) warpGlass(canvas, next.bitmap, R.left, R.top, R.right, R.bottom, R.height() / 2f, PHOTO_PILL_BEZEL_DP * d, PHOTO_PILL_PEAK_DP * d, t * alphaMul, 3)
+        val d = areaWidthPx / 960f
+        warpGlass(canvas, f, R.left, R.top, R.right, R.bottom, R.height() / 2f, PHOTO_PILL_BEZEL_DP * d, PHOTO_PILL_PEAK_DP * d, alphaMul, areaWidthPx, areaHeightPx)
+        if (next != null && t > 0f) warpGlass(canvas, next, R.left, R.top, R.right, R.bottom, R.height() / 2f, PHOTO_PILL_BEZEL_DP * d, PHOTO_PILL_PEAK_DP * d, t * alphaMul, areaWidthPx, areaHeightPx)
         warpPath.reset()
         warpPath.addRoundRect(R, R.height() / 2f, R.height() / 2f, android.graphics.Path.Direction.CW)
         darkPaint.alpha = (PHOTO_GLASS_DARKEN * alphaMul * 255f + 0.5f).toInt()
@@ -355,7 +371,7 @@ object PhotoBg {
 
     private fun warpGlass(
         canvas: android.graphics.Canvas,
-        src: Bitmap,
+        f: PhotoFrame,
         pl: Float,
         pt: Float,
         pr: Float,
@@ -364,42 +380,24 @@ object PhotoBg {
         bezel: Float,
         peak: Float,
         alpha: Float,
-        slot: Int,
-        minCropW: Int = 0,
-        minCropH: Int = 0,
+        areaWidthPx: Float,
+        areaHeightPx: Float,
     ) {
-        val pw = pr - pl
-        val ph = pb - pt
-        val m = Math.ceil(peak.toDouble()).toInt() + 1
-        val wantW = maxOf((((pw + 2 * m + 63) / 64).toInt() * 64), minCropW)
-        val wantH = maxOf((((ph + 2 * m + 63) / 64).toInt() * 64), minCropH)
-        val x0 = Math.floor((pl - m).toDouble()).toInt().coerceIn(0, (src.width - wantW).coerceAtLeast(0))
-        val y0 = Math.floor((pt - m).toDouble()).toInt().coerceIn(0, (src.height - wantH).coerceAtLeast(0))
-        val cw = wantW.coerceAtMost(src.width - x0)
-        val ch = wantH.coerceAtMost(src.height - y0)
-        if (pw + 2 * m > cw || ph + 2 * m > ch || cw < 16 || ch < 16) return
-        var crop = warpCrops[slot]
-        if (crop == null || crop.width != cw || crop.height != ch) {
-            crop?.recycle()
-            crop = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
-            crop.setHasAlpha(false)
-            warpCrops[slot] = crop
-            warpCanvases[slot] = android.graphics.Canvas(crop)
-            warpVerts = null
-        }
-        val cols = (cw / WARP_CELL).coerceAtLeast(1)
-        val rows = (ch / WARP_CELL).coerceAtLeast(1)
-        val need = (cols + 1) * (rows + 1) * 2
-        val verts = warpVerts?.takeIf { it.size == need } ?: FloatArray(need).also { warpVerts = it }
-        warpSrc.set(x0, y0, x0 + cw, y0 + ch); warpDst.set(0, 0, cw, ch)
-        (warpCanvases[slot] ?: android.graphics.Canvas(crop).also { warpCanvases[slot] = it }).drawBitmap(src, warpSrc, warpDst, null)
+        if (f.bitmap.isRecycled || pr - pl < 4f || pb - pt < 4f || areaWidthPx <= 0f || areaHeightPx <= 0f) return
+        val m = kotlin.math.ceil(peak) + 1f
+        val x0 = pl - m
+        val y0 = pt - m
+        val cw = (pr - pl) + 2f * m
+        val ch = (pb - pt) + 2f * m
+        val sx = f.bitmap.width / areaWidthPx
+        val sy = f.bitmap.height / areaHeightPx
         val table = bumpTable(peak)
         var k = 0
-        for (j in 0..rows) {
-            val qy = j * (ch.toFloat() / rows)
-            for (i in 0..cols) {
-                val qx = i * (cw.toFloat() / cols)
-                warpSdf.eval(qx + x0, qy + y0, pl, pt, pr, pb, radius)
+        for (j in 0..WARP_ROWS) {
+            val qy = y0 + ch * j / WARP_ROWS
+            for (i in 0..WARP_COLS) {
+                val qx = x0 + cw * i / WARP_COLS
+                warpSdf.eval(qx, qy, pl, pt, pr, pb, radius)
                 var gx = 0f; var gy = 0f
                 if (warpSdf.sdf < 0f && -warpSdf.sdf < bezel) {
                     val fi = -warpSdf.sdf / bezel * 128f
@@ -407,8 +405,12 @@ object PhotoBg {
                     val g = table[ii] + (table[ii + 1] - table[ii]) * (fi - ii)
                     gx = warpSdf.gx * g; gy = warpSdf.gy * g
                 }
-                verts[k++] = qx + x0 + gx
-                verts[k++] = qy + y0 + gy
+                warpVerts[k] = qx + gx
+                warpTexs[k] = qx * sx
+                k++
+                warpVerts[k] = qy + gy
+                warpTexs[k] = qy * sy
+                k++
             }
         }
         warpRect.set(pl, pt, pr, pb)
@@ -416,18 +418,24 @@ object PhotoBg {
         warpPath.addRoundRect(warpRect, radius, radius, android.graphics.Path.Direction.CW)
         canvas.save()
         canvas.clipPath(warpPath)
+        warpPaint.shader = f.shader
         warpPaint.alpha = (alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
-        canvas.drawBitmapMesh(crop, cols, rows, verts, 0, null, 0, warpPaint)
+        canvas.drawVertices(
+            android.graphics.Canvas.VertexMode.TRIANGLES,
+            WARP_VERT_COUNT,
+            warpVerts, 0,
+            warpTexs, 0,
+            null, 0,
+            warpIndices, 0,
+            warpIndices.size,
+            warpPaint,
+        )
+        warpPaint.shader = null
         canvas.restore()
     }
 
     fun releaseWarp() {
-        for (i in warpCrops.indices) {
-            warpCrops[i]?.recycle()
-            warpCrops[i] = null
-            warpCanvases[i] = null
-        }
-        warpVerts = null
+        warpPaint.shader = null
     }
 
     suspend fun run(context: Context, def: PhotoThemeDef) {

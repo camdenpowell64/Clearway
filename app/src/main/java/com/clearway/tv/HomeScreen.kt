@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -379,25 +380,24 @@ private fun PhotoLayer(night: NightUi, layerAlpha: () -> Float) {
                     )
                 }
                 if (hv >= 0.99f) {
-                    val d = size.width / 960f
-                    drawIntoCanvas { c -> PhotoGlass.cal?.let { PhotoBg.drawTopPill(c.nativeCanvas, cur, it, d, nx, ft, hv) } }
+                    drawIntoCanvas { c -> PhotoGlass.cal?.let { PhotoBg.drawTopPill(c.nativeCanvas, cur, it, size.width, size.height, nx, ft, hv) } }
                 }
             },
         )
         Box(
             Modifier.fillMaxSize().graphicsLayer { }.drawBehind {
-                PillLensState.version.intValue
+                PillLensState.liveProvider.value?.invoke()
                 val hv = homeVisibility()
                 val cur = PhotoBg.cur
                 if (cur == null || layerAlpha() < 0.999f || hv < 0.99f) return@drawBehind
                 val nx = PhotoBg.nxt
                 val ft = if (nx != null) PhotoBg.t else 1f
                 drawIntoCanvas { c ->
-                    PhotoBg.drawPillWarp(c.nativeCanvas, cur.bitmap, size.width, nx?.bitmap, ft, hv)
+                    PhotoBg.drawPillWarp(c.nativeCanvas, cur, size.width, size.height, nx, ft, hv)
                     val th = TopPills.hl
-                    if (th.placed && th.a.value > 0.5f) {
+                    if (th.placed && th.a.value > 0.001f) {
                         th.liveRect(density, TopPills.live)
-                        PhotoBg.drawTopPill(c.nativeCanvas, cur, TopPills.live, size.width / 960f, nx, ft, hv)
+                        PhotoBg.drawTopPill(c.nativeCanvas, cur, TopPills.live, size.width, size.height, nx, ft, hv * th.a.value)
                     }
                 }
             },
@@ -501,7 +501,7 @@ private fun Clock(resumeTick: Int) {
         BasicText(
             text,
             Modifier.fillMaxWidth().offset(y = CLOCK_TOP),
-            style = style0,
+            style = style0.copy(fontFeatureSettings = "tnum, case"),
             maxLines = 1,
             softWrap = false,
             color = { night.t1() },
@@ -886,6 +886,24 @@ private fun Dock(
     var feedback by remember { mutableStateOf<Pair<Int, String>?>(null) }
     LaunchedEffect(feedback) { if (feedback != null) { delay(DOCK_LONG_PRESS_FEEDBACK_MS); feedback = null } }
 
+    val syncPillLens = remember(metrics) {
+        {
+            val x = pillX.value
+            val w = pillW.value
+            val stretch = min(abs(pillX.velocity) * PILL_STRETCH_PER_SPEED, PILL_STRETCH_MAX)
+            val ps = min(Prefs.pillScale, dockPillCap())
+            PillLensState.cx = x
+            PillLensState.width = w * (1f + stretch) * ps
+            PillLensState.heightScale = (1f - stretch * 0.4f) * ps
+            PillLensState.alpha = 1f - topFocusP.value
+            PillLensState.dockWidthDp = metrics.dockWidth.value
+        }
+    }
+    DisposableEffect(syncPillLens) {
+        PillLensState.liveProvider.value = syncPillLens
+        onDispose { if (PillLensState.liveProvider.value === syncPillLens) PillLensState.liveProvider.value = null }
+    }
+
     Box(modifier.size(metrics.dockWidth, DOCK_HEIGHT)) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = night.dockGlassAlpha() }.dockGlass())
 
@@ -916,22 +934,6 @@ private fun Dock(
                     scaleY = (1f - stretch * 0.4f) * ps
                     alpha = 1f - topFocusP.value
                     compositingStrategy = CompositingStrategy.ModulateAlpha
-                    val nextW = w * (1f + stretch) * ps
-                    val dockW = metrics.dockWidth.value
-                    val warpAlpha = if (abs(pillX.velocity) > 65f) 0f else alpha
-                    val changed = kotlin.math.abs(PillLensState.cx - x) > 0.05f ||
-                        kotlin.math.abs(PillLensState.width - nextW) > 0.05f ||
-                        kotlin.math.abs(PillLensState.heightScale - scaleY) > 0.001f ||
-                        kotlin.math.abs(PillLensState.alpha - warpAlpha) > 0.005f ||
-                        kotlin.math.abs(PillLensState.dockWidthDp - dockW) > 0.1f
-                    if (changed) {
-                        PillLensState.cx = x
-                        PillLensState.width = nextW
-                        PillLensState.heightScale = scaleY
-                        PillLensState.alpha = warpAlpha
-                        PillLensState.dockWidthDp = dockW
-                        PillLensState.version.intValue = ++PillLensState.ticks
-                    }
                 }
                 .pillGlass(armedP) { night.accent() },
         )
