@@ -725,7 +725,10 @@ private fun AgendaSheet(active: State<Boolean>) {
                     val total = day?.timed?.size ?: 0
                     val left = if (isToday && day != null) day.timed.count { it.endMs > nowMs } else 0
                     BasicText(
-                        if (week) CAL_WK_FOOTER_RIGHT else if (total == 0) "" else if (isToday) "$total meetings \u00B7 $left left" else "$total meetings",
+                        if (week) CAL_WK_FOOTER_RIGHT else if (total == 0) "" else {
+                            val unit = if (total == 1) "event" else "events"
+                            if (isToday) "$total $unit \u00B7 $left left" else "$total $unit"
+                        },
                         style = s, color = { night.t2() },
                     )
                 }

@@ -558,8 +558,8 @@ const val CAL_NOTES_MAX_CHARS = 220
 const val CAL_NOTES_MAX_LINES = 4
 val CAL_NOTES_SP = 13.sp
 const val CAL_NOTES_ALPHA = 0.62f
-const val CAL_AG_HINT = "\u2191 \u2193 meeting  \u00B7  \u2190 \u2192 day  \u00B7  Back to close"
-const val CAL_AG_EMPTY = "No meetings"
+const val CAL_AG_HINT = "\u2191 \u2193 event  \u00B7  \u2190 \u2192 day  \u00B7  Back to close"
+const val CAL_AG_EMPTY = "No events"
 const val CAL_AG_BASE_ALPHA = 0.99f
 val CAL_AG_GRID_TOP_PAD = 12.dp
 
@@ -583,7 +583,7 @@ val CAL_WK_HEAD_DATE_SP = 19.sp
 val CAL_WK_ALLDAY_HEIGHT = 28.dp
 val CAL_WK_CARD_WIDTH = 230.dp
 val CAL_WK_CARD_GAP = 8.dp
-const val CAL_WK_HINT = "\u2191 \u2193 meeting  \u00B7  \u2190 \u2192 day  \u00B7  Select opens day  \u00B7  Back to close"
+const val CAL_WK_HINT = "\u2191 \u2193 event  \u00B7  \u2190 \u2192 day  \u00B7  Select opens day  \u00B7  Back to close"
 const val CAL_WK_FOOTER_RIGHT = "Mon \u2013 Fri"
 val CAL_AG_FADE_BOTTOM = 22.dp
 
