@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -139,6 +140,7 @@ fun SheetLens(left: Dp, top: Dp, width: Dp, height: Dp, corner: Dp) {
     LaunchedEffect(left, top, width, height, corner) {
         snapshotFlow { Triple(PhotoBg.cur, PhotoBg.nxt == null, (night.photoDim() * 50f).roundToInt()) }.collectLatest { (f, steady, _) ->
             if (f == null || !steady) return@collectLatest
+            if (!SheetMotion.settled) snapshotFlow { SheetMotion.settled }.first { it }
             SheetRim.busy++
             try {
                 delay(SHEET_RIM_SETTLE_MS)

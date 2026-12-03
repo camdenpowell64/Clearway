@@ -268,7 +268,8 @@ fun HomeScreen(
 
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    alpha = if (sheetCoversHome()) 0f else 1f
+                    alpha = homeVisibility()
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
                 },
             ) {
                 DateWeatherLine(resumeTick, weatherVersion)
@@ -293,6 +294,7 @@ fun HomeScreen(
                 }
                 TopPillHighlight()
 
+                val sheetBusy by remember { derivedStateOf { sheetAnimatingOrOpen() } }
                 Dock(
                     tiles = tiles,
                     metrics = dockMetrics,
@@ -300,7 +302,7 @@ fun HomeScreen(
                     onPowerOff = onPowerOff,
                     iconStyle = Prefs.iconStyle,
                     resumeTick = resumeTick,
-                    sheetOpen = KeyCombos.settingsOpen || SetupState.isOpen || AppsSheetState.isOpen || WelcomeTipsState.isOpen,
+                    sheetOpen = sheetBusy,
                     topPillVisible = CalPill.visible || SetupPill.visible,
                     modifier = Modifier.align(Alignment.TopCenter).offset(y = DOCK_TOP_Y),
                 )
@@ -348,9 +350,9 @@ private fun PhotoLayer(night: NightUi, layerAlpha: () -> Float) {
         )
         Box(
             Modifier.fillMaxSize().graphicsLayer { }.drawBehind {
+                val hv = homeVisibility()
                 val cur = PhotoBg.cur
-                if (cur == null || layerAlpha() < 0.999f) return@drawBehind
-                if (sheetCoversHome()) return@drawBehind
+                if (cur == null || layerAlpha() < 0.999f || hv <= 0.001f) return@drawBehind
                 val nx = PhotoBg.nxt
                 val ft = if (nx != null) PhotoBg.t else 1f
                 val sx = size.width / cur.bitmap.width
@@ -360,7 +362,7 @@ private fun PhotoLayer(night: NightUi, layerAlpha: () -> Float) {
                         p.image,
                         dstOffset = IntOffset((p.x * sx).roundToInt(), (p.y * sy).roundToInt()),
                         dstSize = IntSize((p.bitmap.width * sx).roundToInt(), (p.bitmap.height * sy).roundToInt()),
-                        alpha = if (nx != null) 1f - ft else 1f,
+                        alpha = (if (nx != null) 1f - ft else 1f) * hv,
                         filterQuality = FilterQuality.None,
                     )
                 }
@@ -371,28 +373,30 @@ private fun PhotoLayer(night: NightUi, layerAlpha: () -> Float) {
                         p.image,
                         dstOffset = IntOffset((p.x * nsx).roundToInt(), (p.y * nsy).roundToInt()),
                         dstSize = IntSize((p.bitmap.width * nsx).roundToInt(), (p.bitmap.height * nsy).roundToInt()),
-                        alpha = ft,
+                        alpha = ft * hv,
                         filterQuality = FilterQuality.None,
                     )
                 }
-                val d = size.width / 960f
-                drawIntoCanvas { c -> PhotoGlass.cal?.let { PhotoBg.drawTopPill(c.nativeCanvas, cur, it, d, nx, ft) } }
+                if (hv >= 0.99f) {
+                    val d = size.width / 960f
+                    drawIntoCanvas { c -> PhotoGlass.cal?.let { PhotoBg.drawTopPill(c.nativeCanvas, cur, it, d, nx, ft, hv) } }
+                }
             },
         )
         Box(
             Modifier.fillMaxSize().graphicsLayer { }.drawBehind {
                 PillLensState.version.intValue
+                val hv = homeVisibility()
                 val cur = PhotoBg.cur
-                if (cur == null || layerAlpha() < 0.999f) return@drawBehind
-                if (sheetCoversHome()) return@drawBehind
+                if (cur == null || layerAlpha() < 0.999f || hv < 0.99f) return@drawBehind
                 val nx = PhotoBg.nxt
                 val ft = if (nx != null) PhotoBg.t else 1f
                 drawIntoCanvas { c ->
-                    PhotoBg.drawPillWarp(c.nativeCanvas, cur.bitmap, size.width, nx?.bitmap, ft)
+                    PhotoBg.drawPillWarp(c.nativeCanvas, cur.bitmap, size.width, nx?.bitmap, ft, hv)
                     val th = TopPills.hl
                     if (th.placed && th.a.value > 0.5f) {
                         th.liveRect(density, TopPills.live)
-                        PhotoBg.drawTopPill(c.nativeCanvas, cur, TopPills.live, size.width / 960f, nx, ft)
+                        PhotoBg.drawTopPill(c.nativeCanvas, cur, TopPills.live, size.width / 960f, nx, ft, hv)
                     }
                 }
             },
@@ -858,7 +862,7 @@ private fun Dock(
     }
     val wasOpen = remember { booleanArrayOf(false) }
     LaunchedEffect(sheetOpen) {
-        if (wasOpen[0] && !sheetOpen) {
+        if (wasOpen[0] && !sheetOpen && !CalPill.focused && !SetupPill.focused) {
             val idx = lastFocused.coerceIn(0, requesters.lastIndex)
             runCatching { requesters[idx].requestFocus() }
         }
@@ -911,12 +915,22 @@ private fun Dock(
                     scaleY = (1f - stretch * 0.4f) * ps
                     alpha = 1f - topFocusP.value
                     compositingStrategy = CompositingStrategy.ModulateAlpha
-                    PillLensState.cx = x
-                    PillLensState.width = w * (1f + stretch) * ps
-                    PillLensState.heightScale = scaleY
-                    PillLensState.alpha = alpha
-                    PillLensState.dockWidthDp = metrics.dockWidth.value
-                    PillLensState.version.intValue = ++PillLensState.ticks
+                    val nextW = w * (1f + stretch) * ps
+                    val dockW = metrics.dockWidth.value
+                    val warpAlpha = if (abs(pillX.velocity) > 65f) 0f else alpha
+                    val changed = kotlin.math.abs(PillLensState.cx - x) > 0.05f ||
+                        kotlin.math.abs(PillLensState.width - nextW) > 0.05f ||
+                        kotlin.math.abs(PillLensState.heightScale - scaleY) > 0.001f ||
+                        kotlin.math.abs(PillLensState.alpha - warpAlpha) > 0.005f ||
+                        kotlin.math.abs(PillLensState.dockWidthDp - dockW) > 0.1f
+                    if (changed) {
+                        PillLensState.cx = x
+                        PillLensState.width = nextW
+                        PillLensState.heightScale = scaleY
+                        PillLensState.alpha = warpAlpha
+                        PillLensState.dockWidthDp = dockW
+                        PillLensState.version.intValue = ++PillLensState.ticks
+                    }
                 }
                 .pillGlass(armedP) { night.accent() },
         )
@@ -944,14 +958,10 @@ private fun Dock(
                 iconStyle = iconStyle,
                 onFocused = {
                     lastFocused = i
-                    SheetOrigins.appsFocused = action is TileAction.OpenApps
-                    SheetOrigins.settingsFocused = action is TileAction.OpenSettings
                 },
                 onBlurred = {
                     if (isPower) armed = false
                     if (feedback?.first == i) feedback = null
-                    if (action is TileAction.OpenApps) SheetOrigins.appsFocused = false
-                    if (action is TileAction.OpenSettings) SheetOrigins.settingsFocused = false
                 },
                 onBounds = when (action) {
                     is TileAction.OpenApps -> { r -> SheetOrigins.apps = r }
@@ -1018,7 +1028,7 @@ private fun DockCell(
     val labelP = animateFloatAsState(if (labelShow) 1f else 0f, tween(if (labelShow) FOCUS_ANIM_MS else DOCK_LABEL_HIDE_ANIM_MS), label = "label")
     val interaction = remember { MutableInteractionSource() }
     val dotP = animateFloatAsState(if (consoleOn) 1f else 0f, tween(CONSOLE_DOT_FADE_MS), label = "consoleDot")
-    val labelStyle = textStyle(CELL_LABEL_SP, TEXT_PRIMARY, lineHeight = CELL_LABEL_SP * 1.2f, letterSpacing = (-0.2).sp, align = TextAlign.Center)
+    val labelStyle = remember { textStyle(CELL_LABEL_SP, TEXT_PRIMARY, lineHeight = CELL_LABEL_SP * 1.2f, letterSpacing = (-0.2).sp, align = TextAlign.Center) }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val labelWidthPx = remember(label, labelStyle) { measurer.measure(label, labelStyle, softWrap = false, maxLines = 1).size.width }
     var longFired by remember { mutableStateOf(false) }
@@ -1093,7 +1103,7 @@ private fun DockCell(
     val gapPx = with(density) { GLYPH_LABEL_GAP.toPx() }
     val liftPx = (lineHPx + gapPx) / 2f
     val labelTopDp = with(density) { ((DOCK_CELL_HEIGHT.toPx() - (boxHeight.toPx() + gapPx + lineHPx)) / 2f + boxHeight.toPx() + gapPx).toDp() }
-    val sleepStyle = textStyle(DOCK_SLEEP_SHORT_SP, TEXT_PRIMARY, lineHeight = DOCK_SLEEP_SHORT_SP * 1.15f, tabular = true, align = TextAlign.Center)
+    val sleepStyle = remember { textStyle(DOCK_SLEEP_SHORT_SP, TEXT_PRIMARY, lineHeight = DOCK_SLEEP_SHORT_SP * 1.15f, tabular = true, align = TextAlign.Center) }
 
     Box(
         Modifier

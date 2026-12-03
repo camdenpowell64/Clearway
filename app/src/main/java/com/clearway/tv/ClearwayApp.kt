@@ -10,6 +10,9 @@ class ClearwayApp : Application() {
         Stats.init(this)
         Standby.load()
         InputMonitor.start(this)
-        Thread { GridFonts.warm(this) }.start()
+        Thread {
+            GridFonts.warm(this)
+            HlSprites.prewarm(resources.displayMetrics.density)
+        }.start()
     }
 }

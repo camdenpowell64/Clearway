@@ -183,7 +183,6 @@ private fun AppsSheet(active: State<Boolean>) {
 
     LaunchedEffect(active.value) {
         if (!active.value) return@LaunchedEffect
-        refreshTick++
         withFrameNanos { }
         runCatching { fr.requestFocus() }
     }
