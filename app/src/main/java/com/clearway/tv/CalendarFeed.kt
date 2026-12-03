@@ -56,9 +56,17 @@ class CalDay(
 )
 
 @Immutable
-class CalSnapshot(val windowStart: LocalDate, val occurrences: List<CalOcc>, val days: List<CalDay>) {
+class CalSnapshot(
+    val windowStart: LocalDate,
+    val occurrences: List<CalOcc>,
+    val days: List<CalDay>,
+    val monthStart: LocalDate = windowStart,
+    val monthDays: List<CalDay> = emptyList(),
+) {
     fun indexOf(d: LocalDate): Int = ChronoUnit.DAYS.between(windowStart, d).toInt().takeIf { it in days.indices } ?: -1
     fun day(d: LocalDate): CalDay? = indexOf(d).let { if (it < 0) null else days[it] }
+    fun monthIndexOf(d: LocalDate): Int = ChronoUnit.DAYS.between(monthStart, d).toInt().takeIf { it in monthDays.indices } ?: -1
+    fun anyDay(d: LocalDate): CalDay? = day(d) ?: monthIndexOf(d).let { if (it < 0) null else monthDays[it] }
 
     companion object { val EMPTY = CalSnapshot(LocalDate.MIN, emptyList(), emptyList()) }
 }
@@ -292,20 +300,40 @@ object CalendarFeed {
         val monday = mondayOf(today)
         val windowStart = monday.atStartOfDay(zone).toInstant().toEpochMilli()
         val windowEnd = monday.plusDays(CAL_WINDOW_DAYS.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        val firstOfMonth = today.withDayOfMonth(1)
+        val leadDays = firstOfMonth.dayOfWeek.value % 7 // Sun = 0 .. Sat = 6
+        val monthGridStart = firstOfMonth.minusDays(leadDays.toLong())
+        val lastOfMonth = today.withDayOfMonth(today.lengthOfMonth())
+        val trailDays = 6 - (lastOfMonth.dayOfWeek.value % 7)
+        val monthGridCount = ChronoUnit.DAYS.between(monthGridStart, lastOfMonth).toInt() + 1 + trailDays
+        val monthStartMs = monthGridStart.atStartOfDay(zone).toInstant().toEpochMilli()
+        val monthEndMs = monthGridStart.plusDays(monthGridCount.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        val spanStart = minOf(windowStart, monthStartMs)
+        val spanEnd = maxOf(windowEnd, monthEndMs)
         val occ = ArrayList<CalOcc>()
         for (ev in all) {
-            for (s in occurrences(ev, windowStart - 86_400_000L, windowEnd - 1)) {
+            for (s in occurrences(ev, spanStart - 86_400_000L, spanEnd - 1)) {
                 val end = if (ev.allDay) {
                     val days = (ev.durationSec / 86_400L).coerceAtLeast(1L)
                     Instant.ofEpochMilli(s).atZone(zone).toLocalDate().plusDays(days).atStartOfDay(zone).toInstant().toEpochMilli()
                 } else s + ev.durationSec * 1000L
-                if (end <= windowStart && s < windowStart) continue
+                if (end <= spanStart && s < spanStart) continue
                 occ.add(CalOcc(ev.summary, s, end, ev.source, ev.secondaryColor, ev.location, ev.organizer, ev.allDay, ev.notes()))
             }
         }
         occ.sortWith(compareBy({ it.startMs }, { it.endMs }))
-        val days = List(CAL_WINDOW_DAYS) { i -> buildDay(monday.plusDays(i.toLong()), occ, zone) }
-        return CalSnapshot(monday, occ, days)
+        val byDate = HashMap<LocalDate, CalDay>(CAL_WINDOW_DAYS + monthGridCount)
+        val days = List(CAL_WINDOW_DAYS) { i ->
+            val dt = monday.plusDays(i.toLong())
+            buildDay(dt, occ, zone).also { byDate[dt] = it }
+        }
+        val monthDays = List(monthGridCount) { i ->
+            val dt = monthGridStart.plusDays(i.toLong())
+            byDate[dt] ?: buildDay(dt, occ, zone)
+        }
+        return CalSnapshot(monday, occ, days, monthGridStart, monthDays)
     }
 
     private fun buildDay(date: LocalDate, occ: List<CalOcc>, zone: ZoneId): CalDay {

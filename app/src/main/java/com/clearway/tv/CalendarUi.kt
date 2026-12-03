@@ -368,21 +368,24 @@ fun AgendaHost() {
 
 private object AgendaCache {
     @Volatile private var snap: CalSnapshot? = null
-    @Volatile private var days: List<DayLayout?> = emptyList()
+    @Volatile private var byDate: Map<LocalDate, DayLayout?> = emptyMap()
     @Volatile private var weeks: Map<Int, WeekLayout?> = emptyMap()
 
     fun warm(s: CalSnapshot) {
-        if (snap === s || s.days.isEmpty()) return
-        val d = s.days.map { buildLayout(it) }
+        if (snap === s || (s.days.isEmpty() && s.monthDays.isEmpty())) return
+        val map = HashMap<LocalDate, DayLayout?>(s.days.size + s.monthDays.size)
+        for (day in s.days) map[day.date] = buildLayout(day)
+        for (day in s.monthDays) if (day.date !in map) map[day.date] = buildLayout(day)
         val w = listOf(0, 7).associateWith { m -> if (s.days.size >= m + 5) buildWeekLayout(s.days.subList(m, m + 5)) else null }
-        days = d; weeks = w; snap = s
+        byDate = map; weeks = w; snap = s
     }
-    fun day(s: CalSnapshot, idx: Int): DayLayout? = if (snap === s) days.getOrNull(idx) else s.days.getOrNull(idx)?.let { buildLayout(it) }
+    fun day(s: CalSnapshot, d: CalDay?): DayLayout? =
+        if (d == null) null else if (snap === s && d.date in byDate) byDate[d.date] else buildLayout(d)
     fun week(s: CalSnapshot, monday: Int): WeekLayout? =
         if (snap === s) weeks[monday] else if (s.days.size >= monday + 5) buildWeekLayout(s.days.subList(monday, monday + 5)) else null
 }
 
-private enum class AgView { DAY, WEEK }
+private enum class AgView { DAY, WEEK, MONTH }
 
 private class WeekLayout(val axis: DayLayout, val tops: List<FloatArray>, val heights: List<FloatArray>)
 
@@ -424,10 +427,12 @@ private fun AgendaSheet(active: State<Boolean>) {
     val nowMs by rememberMinuteMs()
     val use24h = UserConfig.use24HourClock
     val todayDate = remember(nowMs) { Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalDate() }
-    var dayIdx by remember { mutableIntStateOf(snap.indexOf(todayDate.plusDays(if (CalAgenda.startTomorrow) 1L else 0L)).coerceAtLeast(0)) }
-    val day = snap.days.getOrNull(dayIdx)
+    val allDays = remember(snap) { (snap.days + snap.monthDays).distinctBy { it.date }.sortedBy { it.date } }
+    var dayDate by remember { mutableStateOf(todayDate.plusDays(if (CalAgenda.startTomorrow) 1L else 0L)) }
+    val dayIdx = remember(allDays, dayDate) { allDays.indexOfFirst { it.date == dayDate }.takeIf { it >= 0 } ?: 0 }
+    val day = allDays.getOrNull(dayIdx)
     val isToday = day != null && day.date == todayDate
-    val layout = remember(day) { AgendaCache.day(snap, dayIdx) }
+    val layout = remember(snap, day) { AgendaCache.day(snap, day) }
     var selRaw by remember { mutableIntStateOf(if (day == null) -1 else initialSel(day, nowMs, isToday)) }
     val sel = if (day == null || day.timed.isEmpty()) -1 else selRaw.coerceIn(0, day.timed.lastIndex)
 
@@ -435,12 +440,20 @@ private fun AgendaSheet(active: State<Boolean>) {
     val mondayIdx = if (todayIdx >= 5) 7 else 0
     val weekDays = remember(snap, mondayIdx) { if (snap.days.size >= mondayIdx + 5) snap.days.subList(mondayIdx, mondayIdx + 5) else emptyList() }
     val wLayout = remember(weekDays) { if (weekDays.size == 5) AgendaCache.week(snap, mondayIdx) else null }
+    val monthDays = snap.monthDays
     var view by remember { mutableStateOf(AgView.DAY) }
     var onSwitch by remember { mutableStateOf(false) }
     var wDay by remember { mutableIntStateOf(0) }
     var wSelRaw by remember { mutableIntStateOf(-1) }
     val wd = weekDays.getOrNull(wDay)
     val wSel = if (wd == null || wd.timed.isEmpty()) -1 else wSelRaw.coerceIn(0, wd.timed.lastIndex)
+    var mIdx by remember { mutableIntStateOf(snap.monthIndexOf(dayDate).takeIf { it >= 0 } ?: snap.monthIndexOf(todayDate).coerceAtLeast(0)) }
+    LaunchedEffect(monthDays.size) {
+        if (monthDays.isNotEmpty() && mIdx !in monthDays.indices) {
+            mIdx = snap.monthIndexOf(todayDate).coerceIn(0, monthDays.lastIndex)
+        }
+    }
+    val md = monthDays.getOrNull(mIdx)
 
     val scroll = rememberScrollState()
     val wScroll = rememberScrollState()
@@ -540,20 +553,29 @@ private fun AgendaSheet(active: State<Boolean>) {
     }
 
     fun move(d: Int) {
-        if (view == AgView.DAY) {
-            if (day == null || day.timed.isEmpty()) return
-            selRaw = (sel + d).coerceIn(0, day.timed.lastIndex)
-        } else {
-            if (wd == null || wd.timed.isEmpty()) return
-            wSelRaw = (wSel + d).coerceIn(0, wd.timed.lastIndex)
+        when (view) {
+            AgView.DAY -> {
+                if (day == null || day.timed.isEmpty()) return
+                selRaw = (sel + d).coerceIn(0, day.timed.lastIndex)
+            }
+            AgView.WEEK -> {
+                if (wd == null || wd.timed.isEmpty()) return
+                wSelRaw = (wSel + d).coerceIn(0, wd.timed.lastIndex)
+            }
+            AgView.MONTH -> {
+                if (monthDays.isEmpty()) return
+                val next = mIdx + d * 7
+                if (next in monthDays.indices) mIdx = next
+            }
         }
     }
     fun changeDay(d: Int) {
-        val n = (dayIdx + d).coerceIn(0, snap.days.lastIndex.coerceAtLeast(0))
+        if (allDays.isEmpty()) return
+        val n = (dayIdx + d).coerceIn(0, allDays.lastIndex)
         if (n == dayIdx) return
-        dayIdx = n
-        val nd = snap.days.getOrNull(n)
-        selRaw = if (nd == null) -1 else initialSel(nd, nowMs, nd.date == todayDate)
+        val nd = allDays[n]
+        dayDate = nd.date
+        selRaw = initialSel(nd, nowMs, nd.date == todayDate)
     }
     fun weekStep(dir: Int) {
         val cur = wd ?: return
@@ -566,42 +588,73 @@ private fun AgendaSheet(active: State<Boolean>) {
     }
     fun enterWeek() {
         if (weekDays.size != 5) return
-        val col = dayIdx - mondayIdx
+        val activeDate = when (view) {
+            AgView.MONTH -> md?.date ?: todayDate
+            else -> day?.date ?: todayDate
+        }
+        val col = snap.indexOf(activeDate) - mondayIdx
         val base = col.coerceIn(0, 4)
         val best = (0..4).filter { weekDays[it].timed.isNotEmpty() }.minWithOrNull(compareBy({ abs(it - base) }, { -it }))
         wDay = best ?: base
         val bd = weekDays[wDay]
         wSelRaw = when {
             bd.timed.isEmpty() -> -1
-            wDay == col && sel >= 0 -> sel
+            view == AgView.DAY && wDay == col && sel >= 0 -> sel
             bd.date == todayDate -> initialSel(bd, nowMs, true)
-            else -> nearestIdx(bd, if (sel >= 0 && day != null) minuteOfDay(day.timed[sel], day) else 0)
+            else -> nearestIdx(bd, if (view == AgView.DAY && sel >= 0 && day != null) minuteOfDay(day.timed[sel], day) else 0)
         }
         view = AgView.WEEK
     }
-    fun enterDay() {
-        if (view == AgView.DAY) return
-        dayIdx = mondayIdx + wDay
-        selRaw = wSel
+    fun enterMonth() {
+        if (monthDays.isEmpty()) return
+        val targetDate = when (view) {
+            AgView.WEEK -> wd?.date ?: todayDate
+            AgView.DAY -> day?.date ?: todayDate
+            AgView.MONTH -> return
+        }
+        mIdx = snap.monthIndexOf(targetDate).takeIf { it >= 0 }
+            ?: snap.monthIndexOf(todayDate).coerceIn(0, monthDays.lastIndex)
+        view = AgView.MONTH
+    }
+    fun enterDay(fromDate: LocalDate? = null, keepSel: Int? = null) {
+        val target = fromDate ?: when (view) {
+            AgView.WEEK -> wd?.date ?: todayDate
+            AgView.MONTH -> md?.date ?: todayDate
+            AgView.DAY -> return
+        }
+        dayDate = target
+        val nd = snap.anyDay(target)
+        selRaw = keepSel ?: if (nd == null) -1 else initialSel(nd, nowMs, nd.date == todayDate)
         view = AgView.DAY
+    }
+    fun stepSwitch(dir: Int) {
+        val order = AgView.values()
+        val next = order[(view.ordinal + dir).coerceIn(0, order.lastIndex)]
+        when (next) {
+            AgView.DAY -> enterDay()
+            AgView.WEEK -> enterWeek()
+            AgView.MONTH -> enterMonth()
+        }
     }
 
     val week = view == AgView.WEEK
-    val sheetLeft = if (week) CAL_WK_LEFT else CAL_AG_LEFT
-    val sheetTop = if (week) CAL_WK_TOP else CAL_AG_TOP
-    val sheetW = if (week) CAL_WK_WIDTH else CAL_AG_WIDTH
-    val sheetH = if (week) CAL_WK_HEIGHT else CAL_AG_HEIGHT
+    val month = view == AgView.MONTH
+    val wide = week || month
+    val sheetLeft = if (wide) CAL_WK_LEFT else CAL_AG_LEFT
+    val sheetTop = if (wide) CAL_WK_TOP else CAL_AG_TOP
+    val sheetW = if (wide) CAL_WK_WIDTH else CAL_AG_WIDTH
+    val sheetH = if (wide) CAL_WK_HEIGHT else CAL_AG_HEIGHT
     val gridW = CAL_AG_WIDTH * CAL_AG_GRID_FRACTION
 
-    // Week view intentionally omits a full-screen scrim to stay within the TV GPU frame budget.
-    Box(Modifier.fillMaxSize().then(if (week || !SheetHasScrim) Modifier else Modifier.background(Color.Black.copy(alpha = SET_SCRIM_ALPHA)))) {
+    // Wide views intentionally omit a full-screen scrim to stay within the TV GPU frame budget.
+    Box(Modifier.fillMaxSize().then(if (wide || !SheetHasScrim) Modifier else Modifier.background(Color.Black.copy(alpha = SET_SCRIM_ALPHA)))) {
         SheetLens(CAL_AG_LEFT, CAL_AG_TOP, CAL_AG_WIDTH, CAL_AG_HEIGHT, CAL_AG_CORNER)
         SheetLens(CAL_WK_LEFT, CAL_WK_TOP, CAL_WK_WIDTH, CAL_WK_HEIGHT, CAL_WK_CORNER)
         Box(Modifier.offset(sheetLeft, sheetTop).size(sheetW, sheetH)) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .sheetPane(if (week) CAL_WK_CORNER else CAL_AG_CORNER, night, CAL_AG_BASE_ALPHA, sheetLeft, sheetTop)
+                    .sheetPane(if (wide) CAL_WK_CORNER else CAL_AG_CORNER, night, CAL_AG_BASE_ALPHA, sheetLeft, sheetTop)
                     .focusRequester(fr)
                     .focusProperties { canFocus = active.value }
                     .onPreviewKeyEvent { e ->
@@ -611,23 +664,51 @@ private fun AgendaSheet(active: State<Boolean>) {
                             KeyEvent.KEYCODE_BACK -> { if (down && k.repeatCount == 0) CalAgenda.close(); true }
                             KeyEvent.KEYCODE_DPAD_UP -> {
                                 if (down && !onSwitch) {
-                                    val first = if (week) wSel <= 0 else sel <= 0
-                                    if (first) onSwitch = true else move(-1)
+                                    val atTop = when (view) {
+                                        AgView.DAY -> sel <= 0
+                                        AgView.WEEK -> wSel <= 0
+                                        AgView.MONTH -> mIdx < 7
+                                    }
+                                    if (atTop) onSwitch = true else move(-1)
                                 }
                                 true
                             }
                             KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) { if (onSwitch) onSwitch = false else move(1) }; true }
                             KeyEvent.KEYCODE_DPAD_LEFT -> {
-                                if (down) { if (onSwitch) enterDay() else if (week) weekStep(-1) else changeDay(-1) }
+                                if (down) {
+                                    if (onSwitch) stepSwitch(-1)
+                                    else when (view) {
+                                        AgView.DAY -> changeDay(-1)
+                                        AgView.WEEK -> weekStep(-1)
+                                        AgView.MONTH -> if (mIdx > 0) mIdx--
+                                    }
+                                }
                                 true
                             }
                             KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                                if (down) { if (onSwitch) { if (!week) enterWeek() } else if (week) weekStep(1) else changeDay(1) }
+                                if (down) {
+                                    if (onSwitch) stepSwitch(1)
+                                    else when (view) {
+                                        AgView.DAY -> changeDay(1)
+                                        AgView.WEEK -> weekStep(1)
+                                        AgView.MONTH -> if (mIdx + 1 < monthDays.size) mIdx++
+                                    }
+                                }
                                 true
                             }
                             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                                 if (down && k.repeatCount == 0) {
-                                    if (onSwitch) { if (week) enterDay() else enterWeek() } else if (week && wSel >= 0) enterDay()
+                                    if (onSwitch) {
+                                        when (view) {
+                                            AgView.DAY -> enterWeek()
+                                            AgView.WEEK -> enterMonth()
+                                            AgView.MONTH -> enterDay()
+                                        }
+                                    } else if (week && wSel >= 0) {
+                                        enterDay(wd?.date, wSel)
+                                    } else if (month && md != null) {
+                                        enterDay(md.date, null)
+                                    }
                                 }
                                 true
                             }
@@ -643,14 +724,21 @@ private fun AgendaSheet(active: State<Boolean>) {
                 ) {
                     val title: String
                     val hint: String
-                    if (week) {
-                        val mon = weekDays.firstOrNull()?.date ?: todayDate
-                        title = if (mondayIdx > 0) "Next week" else "This week"
-                        hint = "${HeadDayFmt.format(mon)} \u2013 ${HeadDayFmt.format(mon.plusDays(4))}"
-                    } else {
-                        val date = day?.date ?: todayDate
-                        title = dayTitle(date, todayDate)
-                        hint = FullDayFmt.format(date)
+                    when (view) {
+                        AgView.WEEK -> {
+                            val mon = weekDays.firstOrNull()?.date ?: todayDate
+                            title = if (mondayIdx > 0) "Next week" else "This week"
+                            hint = "${HeadDayFmt.format(mon)} \u2013 ${HeadDayFmt.format(mon.plusDays(4))}"
+                        }
+                        AgView.MONTH -> {
+                            title = MonthNameFmt.format(todayDate)
+                            hint = todayDate.year.toString()
+                        }
+                        AgView.DAY -> {
+                            val date = day?.date ?: todayDate
+                            title = dayTitle(date, todayDate)
+                            hint = FullDayFmt.format(date)
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
                         BasicText(
@@ -660,60 +748,75 @@ private fun AgendaSheet(active: State<Boolean>) {
                         )
                         BasicText(hint, style = textStyle(CAL_AG_HINT_SP, TEXT_SECONDARY, lineHeight = CAL_AG_HINT_SP * 1.4f), color = { night.t2() })
                     }
-                    ViewSwitch(week, onSwitch, night)
+                    ViewSwitch(view, onSwitch, night)
                 }
-                if (!week) {
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
-                        Column(Modifier.width(gridW).fillMaxHeight()) {
-                            if (day != null && day.allDay.isNotEmpty()) {
-                                Row(
-                                    Modifier.fillMaxWidth().clipToBounds().padding(start = CAL_AG_GRID_PAD_H, end = CAL_AG_GRID_PAD_H, top = 2.dp, bottom = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) { day.allDay.forEach { AllDayChip(it, night) } }
+                when (view) {
+                    AgView.DAY -> {
+                        Row(Modifier.weight(1f).fillMaxWidth()) {
+                            Column(Modifier.width(gridW).fillMaxHeight()) {
+                                if (day != null && day.allDay.isNotEmpty()) {
+                                    Row(
+                                        Modifier.fillMaxWidth().clipToBounds().padding(start = CAL_AG_GRID_PAD_H, end = CAL_AG_GRID_PAD_H, top = 2.dp, bottom = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) { day.allDay.forEach { AllDayChip(it, night) } }
+                                }
+                                if (day == null || layout == null) {
+                                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        BasicText(CAL_AG_EMPTY, style = textStyle(17.sp, TEXT_PRIMARY, lineHeight = 22.sp), color = { night.t2() })
+                                    }
+                                } else {
+                                    Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewH = it.height }.fadedEdges(scroll)) {
+                                        Box(Modifier.fillMaxSize().verticalScroll(scroll, enabled = false)) {
+                                            if (stage >= 1) Box(Modifier.padding(top = CAL_AG_GRID_TOP_PAD)) {
+                                                val model = remember(day, layout, gridW) { dayModelOf(day, layout, gridW.value - 2 * CAL_AG_GRID_PAD_H.value) }
+                                                GridCanvas(model, nowMs, use24h, if (isToday) 0 else -1, 0, if (onSwitch) -1 else sel, night, Modifier.padding(horizontal = CAL_AG_GRID_PAD_H))
+                                            }
+                                        }
+                                    }
+                                }
                             }
-                            if (day == null || layout == null) {
+                            if (stage >= 2) DetailPane(day?.timed?.getOrNull(sel), panes) { paneSize = it }
+                        }
+                    }
+                    AgView.WEEK -> {
+                        Column(Modifier.weight(1f).fillMaxWidth()) {
+                            val todayCol = todayIdx - mondayIdx
+                            if (stage >= 1) {
+                                WeekHeader(weekDays, todayCol, if (onSwitch) -1 else wDay, nowMs, night)
+                                if (weekDays.any { it.allDay.isNotEmpty() }) WeekAllDay(weekDays, night)
+                            }
+                            if (wLayout == null) {
                                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     BasicText(CAL_AG_EMPTY, style = textStyle(17.sp, TEXT_PRIMARY, lineHeight = 22.sp), color = { night.t2() })
                                 }
                             } else {
-                                Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewH = it.height }.fadedEdges(scroll)) {
-                                    Box(Modifier.fillMaxSize().verticalScroll(scroll, enabled = false)) {
-                                        if (stage >= 1) Box(Modifier.padding(top = CAL_AG_GRID_TOP_PAD)) {
-                                            val model = remember(day, layout, gridW) { dayModelOf(day, layout, gridW.value - 2 * CAL_AG_GRID_PAD_H.value) }
-                                            GridCanvas(model, nowMs, use24h, if (isToday) 0 else -1, 0, if (onSwitch) -1 else sel, night, Modifier.padding(horizontal = CAL_AG_GRID_PAD_H))
+                                Box(
+                                    Modifier.weight(1f).fillMaxWidth()
+                                        .onSizeChanged { wViewH = it.height }
+                                        .onGloballyPositioned { wGridTop = it.positionInParent().y }
+                                        .fadedEdges(wScroll),
+                                ) {
+                                    Box(Modifier.fillMaxSize().verticalScroll(wScroll, enabled = false)) {
+                                        if (stage >= 2) Box(Modifier.padding(top = CAL_AG_GRID_TOP_PAD)) {
+                                            val model = remember(weekDays, wLayout) { weekModelOf(weekDays, wLayout, CAL_WK_WIDTH.value - 2 * CAL_WK_PAD_H.value) }
+                                            GridCanvas(model, nowMs, use24h, if (todayCol in 0..4) todayCol else -1, wDay, if (onSwitch) -1 else wSel, night, Modifier.padding(horizontal = CAL_WK_PAD_H))
                                         }
                                     }
                                 }
                             }
                         }
-                        if (stage >= 2) DetailPane(day?.timed?.getOrNull(sel), panes) { paneSize = it }
                     }
-                } else {
-                    Column(Modifier.weight(1f).fillMaxWidth()) {
-                        val todayCol = todayIdx - mondayIdx
-                        if (stage >= 1) {
-                            WeekHeader(weekDays, todayCol, if (onSwitch) -1 else wDay, nowMs, night)
-                            if (weekDays.any { it.allDay.isNotEmpty() }) WeekAllDay(weekDays, night)
-                        }
-                        if (wLayout == null) {
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                BasicText(CAL_AG_EMPTY, style = textStyle(17.sp, TEXT_PRIMARY, lineHeight = 22.sp), color = { night.t2() })
-                            }
-                        } else {
-                            Box(
-                                Modifier.weight(1f).fillMaxWidth()
-                                    .onSizeChanged { wViewH = it.height }
-                                    .onGloballyPositioned { wGridTop = it.positionInParent().y }
-                                    .fadedEdges(wScroll),
-                            ) {
-                                Box(Modifier.fillMaxSize().verticalScroll(wScroll, enabled = false)) {
-                                    if (stage >= 2) Box(Modifier.padding(top = CAL_AG_GRID_TOP_PAD)) {
-                                        val model = remember(weekDays, wLayout) { weekModelOf(weekDays, wLayout, CAL_WK_WIDTH.value - 2 * CAL_WK_PAD_H.value) }
-                                        GridCanvas(model, nowMs, use24h, if (todayCol in 0..4) todayCol else -1, wDay, if (onSwitch) -1 else wSel, night, Modifier.padding(horizontal = CAL_WK_PAD_H))
-                                    }
-                                }
-                            }
-                        }
+                    AgView.MONTH -> {
+                        MonthContent(
+                            monthDays = monthDays,
+                            todayDate = todayDate,
+                            focusIdx = if (onSwitch) -1 else mIdx,
+                            selectedDay = md,
+                            nowMs = nowMs,
+                            use24h = use24h,
+                            night = night,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        )
                     }
                 }
                 Row(
@@ -721,13 +824,29 @@ private fun AgendaSheet(active: State<Boolean>) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     val s = textStyle(CAL_AG_HINT_SP, TEXT_SECONDARY, lineHeight = CAL_AG_HINT_SP * 1.4f)
-                    BasicText(if (week) CAL_WK_HINT else CAL_AG_HINT, style = s, color = { night.t2() })
+                    BasicText(
+                        when (view) {
+                            AgView.WEEK -> CAL_WK_HINT
+                            AgView.MONTH -> CAL_MO_HINT
+                            AgView.DAY -> CAL_AG_HINT
+                        },
+                        style = s, color = { night.t2() },
+                    )
                     val total = day?.timed?.size ?: 0
                     val left = if (isToday && day != null) day.timed.count { it.endMs > nowMs } else 0
+                    val mTotal = (md?.allDay?.size ?: 0) + (md?.timed?.size ?: 0)
                     BasicText(
-                        if (week) CAL_WK_FOOTER_RIGHT else if (total == 0) "" else {
-                            val unit = if (total == 1) "event" else "events"
-                            if (isToday) "$total $unit \u00B7 $left left" else "$total $unit"
+                        when (view) {
+                            AgView.WEEK -> CAL_WK_FOOTER_RIGHT
+                            AgView.MONTH -> when (mTotal) {
+                                0 -> CAL_AG_EMPTY
+                                1 -> "1 event"
+                                else -> "$mTotal events"
+                            }
+                            AgView.DAY -> if (total == 0) "" else {
+                                val unit = if (total == 1) "event" else "events"
+                                if (isToday) "$total $unit \u00B7 $left left" else "$total $unit"
+                            }
                         },
                         style = s, color = { night.t2() },
                     )
@@ -759,6 +878,9 @@ private fun AgendaSheet(active: State<Boolean>) {
 
 private val HeadDayFmt = DateTimeFormatter.ofPattern("MMM d", Locale.US)
 private val WeekdayFmt = DateTimeFormatter.ofPattern("EEE", Locale.US)
+private val MonthNameFmt = DateTimeFormatter.ofPattern("MMMM", Locale.US)
+private val MonthDayHeadFmt = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
+private val MonthWeekdays = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
 
 internal fun Modifier.fadedEdges(scroll: ScrollState): Modifier = this
     .clipToBounds()
@@ -781,25 +903,29 @@ internal fun Modifier.fadedEdges(scroll: ScrollState): Modifier = this
     }
 
 @Composable
-private fun ViewSwitch(week: Boolean, focused: Boolean, night: NightUi) {
-    val style = textStyle(14.sp, TEXT_PRIMARY, lineHeight = 18.sp)
+private fun ViewSwitch(view: AgView, focused: Boolean, night: NightUi) {
+    val style = remember { textStyle(14.sp, TEXT_PRIMARY, lineHeight = 18.sp) }
     val density = LocalDensity.current.density
     val sprite = HlSprites.get(HlStyles.SWITCH, density)
     val hl = remember { SpringHL() }
     val focusP = animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_ANIM_MS), label = "switchFocus")
-    val segW = remember { intArrayOf(0, 0) }
+    val segW = remember { intArrayOf(0, 0, 0) }
     var measured by remember { mutableIntStateOf(0) }
     val pad = 3.dp
     val gap = 2.dp
     val segH = 28.dp
-    LaunchedEffect(week, measured) {
-        if (segW[0] == 0 || segW[1] == 0) return@LaunchedEffect
+    val idx = view.ordinal
+    LaunchedEffect(idx, measured) {
+        if (segW[0] == 0 || segW[1] == 0 || segW[2] == 0) return@LaunchedEffect
         val p = pad.value * density
-        val x = if (week) p + segW[0] + gap.value * density else p
-        val w = segW[if (week) 1 else 0].toFloat()
+        val g = gap.value * density
+        var x = p
+        for (i in 0 until idx) x += segW[i] + g
+        val w = segW[idx].toFloat()
         if (!hl.placed) { hl.snap(x, p, w, segH.value * density); hl.a.snapTo(1f) }
         else hl.moveTo(x, p, w, segH.value * density)
     }
+    val labels = remember { listOf(AgView.DAY to "Day", AgView.WEEK to "Week", AgView.MONTH to "Month") }
     Row(
         Modifier
             .drawBehind {
@@ -821,16 +947,319 @@ private fun ViewSwitch(week: Boolean, focused: Boolean, night: NightUi) {
             .padding(pad),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
-        for (isWeekOpt in listOf(false, true)) {
-            val on = isWeekOpt == week
+        for ((opt, label) in labels) {
+            val on = opt == view
+            val i = opt.ordinal
             Box(
                 Modifier
                     .height(segH)
-                    .onSizeChanged { if (segW[if (isWeekOpt) 1 else 0] != it.width) { segW[if (isWeekOpt) 1 else 0] = it.width; measured++ } }
-                    .padding(horizontal = 17.dp),
+                    .onSizeChanged { if (segW[i] != it.width) { segW[i] = it.width; measured++ } }
+                    .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                BasicText(if (isWeekOpt) "Week" else "Day", style = style, maxLines = 1, softWrap = false, color = { night.t1().scaled(if (on) 1f else 0.6f) })
+                BasicText(label, style = style, maxLines = 1, softWrap = false, color = { night.t1().scaled(if (on) 1f else 0.6f) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthContent(
+    monthDays: List<CalDay>,
+    todayDate: LocalDate,
+    focusIdx: Int,
+    selectedDay: CalDay?,
+    nowMs: Long,
+    use24h: Boolean,
+    night: NightUi,
+    modifier: Modifier = Modifier,
+) {
+    if (monthDays.isEmpty()) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            BasicText(CAL_AG_EMPTY, style = textStyle(17.sp, TEXT_PRIMARY, lineHeight = 22.sp), color = { night.t2() })
+        }
+        return
+    }
+    val rows = (monthDays.size + 6) / 7
+    val curMonth = todayDate.monthValue
+    val density = LocalDensity.current.density
+    val hl = remember { SpringHL().apply { maxStretch = 0.08f } }
+    val sprite = HlSprites.get(HlStyles.BLOCK, density)
+    var gridSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+
+    LaunchedEffect(focusIdx, gridSize, rows) {
+        if (gridSize.width <= 0 || gridSize.height <= 0 || rows <= 0) return@LaunchedEffect
+        if (focusIdx !in monthDays.indices) {
+            hl.fadeTo(0f, HL_FADE_MS)
+            return@LaunchedEffect
+        }
+        val cw = gridSize.width.toFloat() / 7f
+        val ch = gridSize.height.toFloat() / rows
+        val r = focusIdx / 7
+        val c = focusIdx % 7
+        val inset = 2f * density
+        val x = c * cw + inset
+        val y = r * ch + inset
+        val w = (cw - inset * 2f).coerceAtLeast(1f)
+        val h = (ch - inset * 2f).coerceAtLeast(1f)
+        if (!hl.placed) {
+            hl.snap(x, y, w, h)
+            hl.a.snapTo(1f)
+        } else {
+            coroutineScope {
+                launch { hl.moveTo(x, y, w, h) }
+                launch { hl.fadeTo(1f, HL_FADE_MS) }
+            }
+        }
+    }
+
+    val wdStyle = remember { textStyle(11.sp, TEXT_SECONDARY, lineHeight = 14.sp, letterSpacing = 0.9.sp).copy(fontWeight = FontWeight.SemiBold) }
+    val numStyle = remember { textStyle(13.sp, TEXT_PRIMARY, lineHeight = 16.sp, tabular = true).copy(fontWeight = FontWeight.SemiBold) }
+    val chipStyle = remember { textStyle(9.5.sp, TEXT_PRIMARY, lineHeight = 12.sp) }
+    val moreStyle = remember { textStyle(9.sp, TEXT_SECONDARY, lineHeight = 11.sp, tabular = true) }
+    val maxChips = if (rows <= 5) 2 else 1
+
+    Row(modifier.padding(horizontal = CAL_WK_PAD_H, vertical = 2.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                for (name in MonthWeekdays) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        BasicText(name, style = wdStyle, maxLines = 1, softWrap = false, color = { night.t2().scaled(0.85f) })
+                    }
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .onSizeChanged { gridSize = it }
+                    .drawBehind {
+                        val cw = size.width / 7f
+                        val ch = size.height / rows
+                        val lineC = Color.White.copy(alpha = 0.06f)
+                        for (c in 1 until 7) {
+                            val x = c * cw
+                            drawLine(lineC, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                        }
+                        for (r in 1 until rows) {
+                            val y = r * ch
+                            drawLine(lineC, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                        }
+                        if (hl.placed && hl.a.value > 0.005f) {
+                            drawSpringHL(hl, sprite, night.accent())
+                        }
+                    },
+            ) {
+                for (r in 0 until rows) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        for (c in 0 until 7) {
+                            val idx = r * 7 + c
+                            val d = monthDays.getOrNull(idx)
+                            val inMonth = d != null && d.date.monthValue == curMonth
+                            val isToday = d != null && d.date == todayDate
+                            val focused = idx == focusIdx
+                            val past = d != null && d.endMs <= nowMs && !isToday
+                            val cellItems = remember(d) { if (d == null) emptyList() else d.allDay + d.timed }
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .padding(horizontal = 5.dp, vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(20.dp)
+                                            .drawBehind {
+                                                if (isToday) {
+                                                    drawCircle(night.accent().copy(alpha = 0.28f), radius = size.minDimension / 2f)
+                                                    drawCircle(night.accent().copy(alpha = 0.72f), radius = size.minDimension / 2f - 0.75.dp.toPx(), style = Stroke(1.2.dp.toPx()))
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (d != null) {
+                                            val numAlpha = when {
+                                                !inMonth -> 0.28f
+                                                focused || isToday -> 1f
+                                                past -> 0.50f
+                                                else -> 0.88f
+                                            }
+                                            BasicText(
+                                                d.date.dayOfMonth.toString(),
+                                                style = numStyle,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                color = { (if (isToday) night.accent() else night.t1()).scaled(numAlpha) },
+                                            )
+                                        }
+                                    }
+                                    if (cellItems.size > maxChips) {
+                                        BasicText(
+                                            "+${cellItems.size - maxChips}",
+                                            style = moreStyle,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            color = { night.t2().scaled(if (inMonth) 0.85f else 0.4f) },
+                                        )
+                                    }
+                                }
+                                for (ev in cellItems.take(maxChips)) {
+                                    val barAlpha = when {
+                                        !inMonth -> 0.30f
+                                        past && !focused -> 0.45f
+                                        else -> 0.90f
+                                    }
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .drawBehind {
+                                                val accent = if (ev.secondaryColor) night.amber() else night.accent()
+                                                val cr = 4.dp.toPx()
+                                                drawRoundRect(accent.copy(alpha = 0.14f * barAlpha), cornerRadius = CornerRadius(cr, cr))
+                                                drawRoundRect(
+                                                    accent.copy(alpha = 0.85f * barAlpha),
+                                                    topLeft = Offset.Zero,
+                                                    size = Size(2.dp.toPx(), size.height),
+                                                    cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+                                                )
+                                            }
+                                            .padding(start = 5.dp, end = 3.dp, top = 1.dp, bottom = 1.dp),
+                                    ) {
+                                        BasicText(
+                                            ev.title,
+                                            style = chipStyle,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = { night.t1().scaled(barAlpha) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.fillMaxHeight().width(1.dp).padding(vertical = 8.dp).background(Color.White.copy(alpha = 0.10f)))
+        Spacer(Modifier.width(14.dp))
+        MonthDayPreview(
+            day = selectedDay,
+            todayDate = todayDate,
+            nowMs = nowMs,
+            use24h = use24h,
+            night = night,
+            modifier = Modifier.width(248.dp).fillMaxHeight(),
+        )
+    }
+}
+
+@Composable
+private fun MonthDayPreview(
+    day: CalDay?,
+    todayDate: LocalDate,
+    nowMs: Long,
+    use24h: Boolean,
+    night: NightUi,
+    modifier: Modifier = Modifier,
+) {
+    val headStyle = remember { textStyle(17.sp, TEXT_PRIMARY, lineHeight = 22.sp).copy(fontWeight = FontWeight.SemiBold) }
+    val subStyle = remember { textStyle(12.sp, TEXT_SECONDARY, lineHeight = 16.sp) }
+    val timeStyle = remember { textStyle(12.sp, TEXT_SECONDARY, lineHeight = 16.sp, tabular = true).copy(fontWeight = FontWeight.SemiBold) }
+    val titleStyle = remember { textStyle(13.5.sp, TEXT_PRIMARY, lineHeight = 17.sp) }
+
+    Column(modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (day == null) return@Column
+        val isToday = day.date == todayDate
+        val count = day.allDay.size + day.timed.size
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                MonthDayHeadFmt.format(day.date),
+                style = headStyle,
+                maxLines = 1,
+                softWrap = false,
+                color = { if (isToday) night.accent() else night.t1() },
+            )
+            if (isToday) {
+                Box(
+                    Modifier
+                        .drawBehind {
+                            val r = size.height / 2f
+                            drawRoundRect(night.accent().copy(alpha = 0.22f), cornerRadius = CornerRadius(r, r))
+                        }
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    BasicText("Today", style = subStyle.copy(fontWeight = FontWeight.SemiBold), color = { night.accent() })
+                }
+            }
+        }
+        if (day.allDay.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (a in day.allDay.take(2)) AllDayChip(a, night)
+            }
+        }
+        if (count == 0) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BasicText(CAL_AG_EMPTY, style = textStyle(14.sp, TEXT_SECONDARY, lineHeight = 18.sp), color = { night.t2() })
+            }
+        } else {
+            val maxVisible = if (day.allDay.isNotEmpty()) 6 else 7
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (ev in day.timed.take(maxVisible)) {
+                    val past = ev.endMs <= nowMs && !isToday
+                    val a = if (past) 0.55f else 0.94f
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .drawBehind {
+                                val accent = if (ev.secondaryColor) night.amber() else night.accent()
+                                val cr = 10.dp.toPx()
+                                drawRoundRect(Color.White.copy(alpha = 0.055f), cornerRadius = CornerRadius(cr, cr))
+                                drawRoundRect(
+                                    accent.copy(alpha = 0.85f * a),
+                                    topLeft = Offset(0f, 6.dp.toPx()),
+                                    size = Size(2.5.dp.toPx(), (size.height - 12.dp.toPx()).coerceAtLeast(4f)),
+                                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                                )
+                            }
+                            .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BasicText(
+                            fmtMs(ev.startMs, use24h),
+                            style = timeStyle,
+                            maxLines = 1,
+                            softWrap = false,
+                            color = { (if (ev.secondaryColor) night.amber() else night.accent()).scaled(a) },
+                        )
+                        BasicText(
+                            ev.title,
+                            style = titleStyle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = { night.t1().scaled(a) },
+                        )
+                    }
+                }
+                if (day.timed.size > maxVisible) {
+                    BasicText(
+                        "+${day.timed.size - maxVisible} more \u00B7 Select to open",
+                        style = subStyle,
+                        maxLines = 1,
+                        color = { night.t2() },
+                    )
+                }
             }
         }
     }
