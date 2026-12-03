@@ -39,7 +39,7 @@ object KeyCombos {
         settingsOpen = false
     }
 
-    fun onKeyDown(keyCode: Int, eventTime: Long) {
+    fun onKeyDown(keyCode: Int, eventTime: Long): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !settingsOpen && !CalAgenda.isOpen && !SetupState.isOpen && !AppsSheetState.isOpen && !WelcomeTipsState.isOpen && !CalPill.focused && !SetupPill.focused) {
@@ -65,9 +65,11 @@ object KeyCombos {
                     backs.clear()
                     if (!settingsOpen && !SetupState.isOpen && !AppsSheetState.isOpen && !WelcomeTipsState.isOpen) {
                         openSettings()
+                        return true
                     }
                 }
             }
         }
+        return false
     }
 }

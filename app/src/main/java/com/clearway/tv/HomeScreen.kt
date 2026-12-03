@@ -70,6 +70,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -1019,12 +1020,13 @@ private fun DockCell(
     val night = LocalNight.current
     var focused by remember { mutableStateOf(false) }
     val focusP = animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_ANIM_MS), label = "focus")
+    val alwaysShowLabels = Prefs.alwaysShowDockLabels
     var labelHidden by remember { mutableStateOf(false) }
-    LaunchedEffect(focused, armed, labelPinned) {
+    LaunchedEffect(focused, armed, labelPinned, alwaysShowLabels) {
         labelHidden = false
-        if (focused && !armed && !labelPinned) { delay(DOCK_LABEL_HIDE_MS); labelHidden = true }
+        if (focused && !armed && !labelPinned && !alwaysShowLabels) { delay(DOCK_LABEL_HIDE_MS); labelHidden = true }
     }
-    val labelShow = focused && !labelHidden
+    val labelShow = alwaysShowLabels || (focused && !labelHidden)
     val labelP = animateFloatAsState(if (labelShow) 1f else 0f, tween(if (labelShow) FOCUS_ANIM_MS else DOCK_LABEL_HIDE_ANIM_MS), label = "label")
     val interaction = remember { MutableInteractionSource() }
     val dotP = animateFloatAsState(if (consoleOn) 1f else 0f, tween(CONSOLE_DOT_FADE_MS), label = "consoleDot")
@@ -1189,7 +1191,7 @@ private fun DockCell(
         )
         BasicText(
             label,
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = labelTopDp).graphicsLayer {
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = labelTopDp).padding(horizontal = 4.dp).graphicsLayer {
                 translationX = (CONSOLE_DOT_SIZE + CONSOLE_DOT_BESIDE_GAP).toPx() / 2f * dotP.value
                 val s = DOCK_LABEL_HIDE_SCALE + (1f - DOCK_LABEL_HIDE_SCALE) * labelP.value
                 scaleX = s; scaleY = s
@@ -1197,9 +1199,11 @@ private fun DockCell(
             style = labelStyle,
             maxLines = 1,
             softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             color = {
                 val c = if (labelMint) night.accent() else night.t1()
-                val base = if (labelMint) 1f else DOCK_LABEL_ALPHA + (1f - DOCK_LABEL_ALPHA) * (armedP?.value ?: 0f)
+                val restAlpha = if (alwaysShowLabels) 0.50f + (DOCK_LABEL_ALPHA - 0.50f) * focusP.value else DOCK_LABEL_ALPHA
+                val base = if (labelMint) 1f else restAlpha + (1f - restAlpha) * (armedP?.value ?: 0f)
                 c.copy(alpha = c.alpha * base * labelP.value)
             },
         )

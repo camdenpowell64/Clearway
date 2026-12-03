@@ -93,6 +93,7 @@ object Prefs {
         set(v) { sp.edit().putLong("photoSwapAt", v).apply() }
 
     var bouncerEnabled by BoolPref("bouncerEnabled", false)
+    var alwaysShowDockLabels by BoolPref("alwaysShowDockLabels", false)
     var lensEnabled by BoolPref("lensEnabled", LENS_ENABLED)
 
     var wifiIndicator by BoolPref("wifiIndicator", DEFAULT_WIFI_INDICATOR)

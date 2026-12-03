@@ -340,9 +340,13 @@
   <div class="step-pane active" data-step="0">
     <section>
       <h2>Dock (1&ndash;6 Tiles)</h2>
-      <div class="toggle" style="margin-bottom:10px">
+      <div class="toggle" style="margin-bottom:4px">
         <span>All Apps button</span>
         <input id="showAllApps" type="checkbox">
+      </div>
+      <div class="toggle" style="margin-bottom:10px">
+        <span>Always show dock labels</span>
+        <input id="dAlwaysLabels" type="checkbox">
       </div>
       <div id="tileList"></div>
       <div id="addTileSlot"></div>
@@ -690,6 +694,7 @@ function renderAll() {
   const d = cfg.display || {};
   $('dStandby').value = String(d.autoStandbyMinutes != null ? d.autoStandbyMinutes : 120);
   $('dWifi').checked = d.wifiIndicator !== false;
+  $('dAlwaysLabels').checked = !!d.alwaysShowDockLabels;
   $('dFastReturn').checked = d.fastNoSignalReturn !== false;
   $('dBouncer').checked = !!d.bouncerEnabled;
   $('dSeasonal').checked = d.seasonalBouncer !== false;
@@ -1324,6 +1329,7 @@ async function saveToTv() {
     display: {
       autoStandbyMinutes: parseInt($('dStandby').value, 10) || 0,
       wifiIndicator: $('dWifi').checked,
+      alwaysShowDockLabels: $('dAlwaysLabels').checked,
       fastNoSignalReturn: $('dFastReturn').checked,
       bouncerEnabled: $('dBouncer').checked,
       seasonalBouncer: $('dSeasonal').checked,

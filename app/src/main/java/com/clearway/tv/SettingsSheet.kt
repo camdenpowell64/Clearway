@@ -84,6 +84,7 @@ private fun buildRows(tiles: List<Tile>): List<SRow> = buildList {
     })
     add(SColor)
     add(boolOpt("All apps dock button", get = { UserConfig.showAllApps }, set = { UserConfig.setShowAllApps(it) }))
+    add(boolOpt("Always show dock labels", get = { Prefs.alwaysShowDockLabels }, set = { Prefs.alwaysShowDockLabels = it }))
     add(listOpt("Auto standby", SET_STANDBY_OPTIONS, { m -> if (m == 0) "Off" else if (m % 60 == 0) "${m / 60} h" else "$m min" }, { Prefs.autoStandbyMinutes }, { Prefs.autoStandbyMinutes = it }))
     add(boolOpt("Fast no-signal return", get = { Prefs.fastNoSignalReturn }, set = { Prefs.fastNoSignalReturn = it }))
     add(boolOpt("Wi-Fi indicator", get = { Prefs.wifiIndicator }, set = { Prefs.wifiIndicator = it }))

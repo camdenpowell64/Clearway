@@ -312,6 +312,7 @@ object SetupServer {
         .put("autoStandbyMinutes", Prefs.autoStandbyMinutes)
         .put("fastNoSignalReturn", Prefs.fastNoSignalReturn)
         .put("wifiIndicator", Prefs.wifiIndicator)
+        .put("alwaysShowDockLabels", Prefs.alwaysShowDockLabels)
         .put("bouncerEnabled", Prefs.bouncerEnabled)
         .put("seasonalBouncer", Prefs.seasonalBouncer)
         .put("bouncerFollowsInput", Prefs.bouncerFollowsInput)
@@ -332,6 +333,7 @@ object SetupServer {
         }
         if (j.has("fastNoSignalReturn")) Prefs.fastNoSignalReturn = j.optBoolean("fastNoSignalReturn", Prefs.fastNoSignalReturn)
         if (j.has("wifiIndicator")) Prefs.wifiIndicator = j.optBoolean("wifiIndicator", Prefs.wifiIndicator)
+        if (j.has("alwaysShowDockLabels")) Prefs.alwaysShowDockLabels = j.optBoolean("alwaysShowDockLabels", Prefs.alwaysShowDockLabels)
         if (j.has("bouncerEnabled")) Prefs.bouncerEnabled = j.optBoolean("bouncerEnabled", Prefs.bouncerEnabled)
         if (j.has("seasonalBouncer")) Prefs.seasonalBouncer = j.optBoolean("seasonalBouncer", Prefs.seasonalBouncer)
         if (j.has("bouncerFollowsInput")) Prefs.bouncerFollowsInput = j.optBoolean("bouncerFollowsInput", Prefs.bouncerFollowsInput)

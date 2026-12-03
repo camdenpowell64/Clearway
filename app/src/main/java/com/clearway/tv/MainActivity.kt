@@ -93,12 +93,21 @@ class MainActivity : ComponentActivity() {
         window.setBackgroundDrawable(ColorDrawable(stageBase(currentNightStage(this)).toArgb()))
     }
 
+    private var swallowBackUp = false
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         Standby.onKey()
         SheetMotion.lastKeyMs = android.os.SystemClock.uptimeMillis()
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) SheetMotion.keys++
         if (LATENCY_LOG && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) latKey = event.eventTime
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) KeyCombos.onKeyDown(event.keyCode, event.eventTime)
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP && swallowBackUp) {
+            swallowBackUp = false
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && KeyCombos.onKeyDown(event.keyCode, event.eventTime)) {
+            if (event.keyCode == KeyEvent.KEYCODE_BACK) swallowBackUp = true
+            return true
+        }
         return super.dispatchKeyEvent(event)
     }
 
