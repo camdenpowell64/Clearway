@@ -16,11 +16,11 @@ Clearway replaces ad-heavy TV home screens with a frosted glass dock for your HD
 
 ## Highlights
 
-- **Frosted Glass UI** — Pre-rendered dithered backgrounds, 12 OKLCH colorways, Earth & Space photo themes, glassy native app icons (with per-tile Original fallback), and automatic sunset / late-night dimming.
-- **HDMI & Apps Dock** — Pin 1–6 HDMI inputs or Android TV apps alongside All Apps, Settings, and optional Power Off. Works on smart TVs and streaming boxes (Nvidia Shield, Chromecast, Onn, etc.).
+- **Frosted Glass UI** — Pre-rendered dithered backgrounds, 12 OKLCH colorways, a sun-aware **time-of-day Earth slideshow** (40 open-licensed Day, Evening, and Night photos) plus Space theme, glassy native app icons (with per-tile Original fallback), and automatic sunset / late-night dimming.
+- **HDMI & Apps Dock** — Pin 1–6 HDMI inputs or Android TV apps alongside All Apps, Settings, and optional Power Off, with optional always-visible dock labels. Works on smart TVs and streaming boxes (Nvidia Shield, Chromecast, Onn, etc.).
 - **All Apps + Edit Mode** — Browse every installed app, then press **Edit** (or hold **Select** on any app) to reorder, hide/restore, or uninstall apps right from your remote.
 - **Guided Phone Setup** — Scan a QR code on the same Wi-Fi to configure your dock, look, weather, and calendars in 4 quick steps with live TV updates. The local server stops automatically when you close the sheet.
-- **Ambient Info & Calendar** — Toggleable welcome message, Open-Meteo weather/AQI/UV, optional US NWS alerts, Word of the Day, Wikipedia "On this day", moon phase, subtle bouncing icon, and `.ics` calendar agenda (Google, iCloud, Outlook).
+- **Ambient Info & Calendar** — Toggleable welcome message, Open-Meteo weather/AQI/UV, optional US NWS alerts, Word of the Day, Wikipedia "On this day", moon phase, subtle bouncing icon, and `.ics` calendar feeds (Google, iCloud, Outlook) with a 7-day upcoming-event pill and Day / Week / Month views.
 - **Power & Auto-Return** — Optional Accessibility Service unlocks two-press Power Off, Sleep Timer, and automatic return home when an HDMI device powers down.
 
 ---
