@@ -134,17 +134,17 @@ const val ICON_SHADOW_BLUR_PX = 2f
 const val ICON_SHADOW_DY_PX = 2f
 
 // Header (960x540dp design space)
-val DATE_TOP = 64.dp
+val DATE_TOP = 72.dp
 val DATE_LINE_HEIGHT = 26.dp
 val DATE_SP = 20.sp
 val WEATHER_ICON_SIZE = 20.dp
 val WEATHER_ICON_GAP = 6.dp
 val DATE_SEPARATOR_MARGIN = 10.dp
-val CLOCK_TOP = 88.dp
+val CLOCK_TOP = 86.dp
 val CLOCK_SP = 132.sp
 val CLOCK_LETTER_SPACING = (-5.3).sp
-val ROTATE_LINE_TOP = 240.dp
-val ROTATE_LINE_SP = 20.sp
+val ROTATE_LINE_TOP = 230.dp
+val ROTATE_LINE_SP = 17.5.sp
 const val ROTATING_LINE_ALPHA = 0.60f
 const val ROTATING_LINE_WORD_ALPHA = 0.70f
 const val ROTATE_LINE_SECONDS = 18

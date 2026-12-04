@@ -34,9 +34,76 @@ val PHOTO_THEMES: List<PhotoThemeDef> = listOf(
 
 fun photoThemeById(id: String?): PhotoThemeDef? = PHOTO_THEMES.firstOrNull { it.id == id }
 
+enum class PhotoTimeOfDay(val id: String) {
+    DAY("day"),
+    EVENING("evening"),
+    NIGHT("night"),
+    ;
+
+    companion object {
+        fun fromId(id: String?): PhotoTimeOfDay? = entries.firstOrNull { it.id == id }
+    }
+}
+
+object PhotoSchedule {
+    const val GOLDEN_HOUR_LEAD_MS = 45 * 60_000L
+    const val TWILIGHT_TAIL_MS = 60 * 60_000L
+
+    class Slot(val bucket: PhotoTimeOfDay, val nextChangeMs: Long)
+
+    fun slot(
+        sun: Sun?,
+        nowMs: Long,
+        deepStart: java.time.LocalTime = Prefs.nightDeepStart,
+        zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    ): Slot {
+        val nowDt = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(nowMs), zone)
+        val today = nowDt.toLocalDate()
+        val days = listOf(today.minusDays(1), today, today.plusDays(1))
+        val sunrises = (sun?.sunrise?.takeIf { it.isNotEmpty() } ?: days.map {
+            it.atTime(NIGHT_FALLBACK_END).atZone(zone).toInstant().toEpochMilli()
+        }).sorted()
+        val sunsets = (sun?.sunset?.takeIf { it.isNotEmpty() } ?: days.map {
+            it.atTime(NIGHT_FALLBACK_START).atZone(zone).toInstant().toEpochMilli()
+        }).sorted()
+
+        fun sunriseFor(day: java.time.LocalDate): Long {
+            val start = day.atStartOfDay(zone).toInstant().toEpochMilli()
+            val end = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            return sunrises.firstOrNull { it in start until end }
+                ?: day.atTime(NIGHT_FALLBACK_END).atZone(zone).toInstant().toEpochMilli()
+        }
+
+        fun sunsetFor(day: java.time.LocalDate): Long {
+            val start = day.atStartOfDay(zone).toInstant().toEpochMilli()
+            val end = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            return sunsets.firstOrNull { it in start until end }
+                ?: day.atTime(NIGHT_FALLBACK_START).atZone(zone).toInstant().toEpochMilli()
+        }
+
+        // Build chronological (timestamp, bucket) transitions across yesterday, today, and tomorrow.
+        val transitions = buildList {
+            for (d in days) {
+                val sr = sunriseFor(d)
+                val ss = sunsetFor(d)
+                val evStart = (ss - GOLDEN_HOUR_LEAD_MS).coerceAtLeast(sr + 60_000L)
+                val deepMs = d.atTime(deepStart).atZone(zone).toInstant().toEpochMilli()
+                val niStart = maxOf(deepMs, ss + TWILIGHT_TAIL_MS)
+                add(sr to PhotoTimeOfDay.DAY)
+                add(evStart to PhotoTimeOfDay.EVENING)
+                add(niStart to PhotoTimeOfDay.NIGHT)
+            }
+        }.sortedBy { it.first }
+
+        val active = transitions.lastOrNull { it.first <= nowMs }?.second ?: PhotoTimeOfDay.NIGHT
+        val nextMs = transitions.firstOrNull { it.first > nowMs }?.first ?: (nowMs + 3_600_000L)
+        return Slot(active, nextMs)
+    }
+}
+
 class PhotoMeta(
     val file: String, val hue: Float, val chroma: Float, val dl: Float, val starlightDl: Float,
-    val scrimTop: Float, val scrimBottom: Float,
+    val scrimTop: Float, val scrimBottom: Float, val timeOfDay: PhotoTimeOfDay? = null,
 )
 
 class PhotoManifest(
@@ -55,6 +122,7 @@ class PhotoManifest(
                 PhotoMeta(
                     p.getString("file"), p.getDouble("accentHue").toFloat(), p.getDouble("accentChroma").toFloat(), p.optDouble("accentDL", 0.0).toFloat(),
                     p.optDouble("starlightDL", 0.0).toFloat(), p.getDouble("scrimTop").toFloat(), p.getDouble("scrimBottom").toFloat(),
+                    PhotoTimeOfDay.fromId(p.optString("timeOfDay", "").ifEmpty { null }),
                 )
             }
             return PhotoManifest(
@@ -169,18 +237,26 @@ object PhotoBg {
         }
     }
 
-    fun freshOrder(n: Int, avoidFirst: Int = -1): IntArray {
-        val o = (0 until n).shuffled().toIntArray()
-        if (n > 1 && o[0] == avoidFirst) { val x = o[0]; o[0] = o[1]; o[1] = x }
+    fun freshOrder(pool: List<Int>, avoidFirst: Int = -1): IntArray {
+        val o = pool.shuffled().toIntArray()
+        if (o.size > 1 && o[0] == avoidFirst) { val x = o[0]; o[0] = o[1]; o[1] = x }
         return o
     }
 
-    private fun loadOrder(n: Int): IntArray {
-        val parsed = Prefs.photoOrder?.split(',')?.mapNotNull { it.toIntOrNull() }
-        return if (parsed != null && parsed.size == n && parsed.toSet().size == n && parsed.all { it in 0 until n }) parsed.toIntArray() else freshOrder(n)
+    private fun loadOrder(pool: List<Int>, bucketId: String): Pair<IntArray, Boolean> {
+        val poolSet = pool.toHashSet()
+        val parsed = if (Prefs.photoBucket == bucketId) {
+            Prefs.photoOrder?.split(',')?.mapNotNull { it.toIntOrNull() }
+        } else null
+        return if (parsed != null && parsed.size == pool.size && parsed.toSet() == poolSet) {
+            parsed.toIntArray() to false
+        } else {
+            freshOrder(pool) to true
+        }
     }
 
-    fun saveOrder(order: IntArray, pos: Int, swapAt: Long) {
+    fun saveOrder(order: IntArray, pos: Int, swapAt: Long, bucketId: String) {
+        Prefs.photoBucket = bucketId
         Prefs.photoOrder = order.joinToString(",")
         Prefs.photoPos = pos
         Prefs.photoSwapAt = swapAt
@@ -438,38 +514,78 @@ object PhotoBg {
         warpPaint.shader = null
     }
 
+    fun activeSlot(context: Context, def: PhotoThemeDef, man: PhotoManifest, nowMs: Long): Triple<String, List<Int>, Long> {
+        val n = man.photos.size
+        val hasBuckets = man.photos.any { it.timeOfDay != null }
+        if (!hasBuckets) return Triple("${def.id}:all", (0 until n).toList(), Long.MAX_VALUE)
+        val s = PhotoSchedule.slot(WeatherRepo.cachedSun(context), nowMs)
+        val pool = man.photos.indices.filter { man.photos[it].timeOfDay == s.bucket }
+            .ifEmpty { (0 until n).toList() }
+        return Triple("${def.id}:${s.bucket.id}", pool, s.nextChangeMs)
+    }
+
     suspend fun run(context: Context, def: PhotoThemeDef) {
         val app = context.applicationContext
         val man = withContext(Dispatchers.IO) { PhotoManifest.load(app, def) }
         val n = man.photos.size
         if (n == 0) return
+        val hasBuckets = man.photos.any { it.timeOfDay != null }
         val force = PHOTO_FORCE_SWAP_SECONDS > 0
         val periodMs = if (force) PHOTO_FORCE_SWAP_SECONDS * 1000L else PHOTO_ROTATE_MINUTES * 60_000L
         val leadMs = if (force) minOf(PHOTO_PRELOAD_LEAD_SECONDS * 1000L, periodMs / 2) else PHOTO_PRELOAD_LEAD_SECONDS * 1000L
-        var order = loadOrder(n)
-        var pos = Prefs.photoPos.coerceIn(0, n - 1)
+
+        val now0 = System.currentTimeMillis()
+        var (bucketId, pool, bucketChangeMs) = activeSlot(app, def, man, now0)
+        val (loadedOrder, bucketSwitched) = loadOrder(pool, bucketId)
+        var order = loadedOrder
+        var pos = if (bucketSwitched) 0 else Prefs.photoPos.coerceIn(0, order.lastIndex)
         var swapAt = Prefs.photoSwapAt
-        if (cur == null && pending == null) {
+        if (hasBuckets) {
+            Log.i("Clearway", "[photo] sequence=$bucketId (${pool.size} photos, next change ${NightSchedule.fmt(bucketChangeMs)})")
+        }
+        val curWrongBucket = cur != null && hasBuckets && cur?.index !in pool
+        if (cur == null && pending == null || curWrongBucket) {
             val now = System.currentTimeMillis()
-            if (swapAt == 0L || now - swapAt >= periodMs) {
-                if (swapAt != 0L) { val nx = advance(order, pos); order = nx.first; pos = nx.second }
+            if (bucketSwitched || swapAt == 0L || now - swapAt >= periodMs) {
+                if (!bucketSwitched && swapAt != 0L) {
+                    val nx = advance(order, pos, pool); order = nx.first; pos = nx.second
+                }
                 swapAt = now
             }
-            saveOrder(order, pos, swapAt)
-            install(withContext(GlyphRenderDispatcher) { decode(app, def, man, man.photos[order[pos]], order[pos]) })
+            saveOrder(order, pos, swapAt, bucketId)
+            val frame = withContext(GlyphRenderDispatcher) { decode(app, def, man, man.photos[order[pos]], order[pos]) }
+            if (cur == null) install(frame) else request(frame)
         }
         var ready: PhotoFrame? = null
         try {
             while (true) {
                 swapAt = Prefs.photoSwapAt
-                val due = swapAt + periodMs
+                val now = System.currentTimeMillis()
+                val slotNow = activeSlot(app, def, man, now)
+                bucketChangeMs = slotNow.third
+                val rotateDue = swapAt + periodMs
+                val switchingBucket = hasBuckets && (slotNow.first != bucketId || bucketChangeMs <= rotateDue)
+                val due = if (slotNow.first != bucketId) now else minOf(rotateDue, bucketChangeMs)
                 val preloadAt = due - leadMs
                 delay((preloadAt - System.currentTimeMillis()).coerceAtLeast(0L))
-                val nx = advance(order, pos)
-                ready = withContext(GlyphRenderDispatcher) { decode(app, def, man, man.photos[nx.first[nx.second]], nx.first[nx.second]) }
+
+                val targetMs = if (switchingBucket && slotNow.first == bucketId) bucketChangeMs + 1_000L else System.currentTimeMillis()
+                val (nextBucketId, nextPool, nextChange) = activeSlot(app, def, man, targetMs)
+                val (nextOrder, nextPos) = if (nextBucketId != bucketId) {
+                    freshOrder(nextPool, avoidFirst = order[pos]) to 0
+                } else {
+                    advance(order, pos, pool)
+                }
+                ready = withContext(GlyphRenderDispatcher) {
+                    decode(app, def, man, man.photos[nextOrder[nextPos]], nextOrder[nextPos])
+                }
                 delay((due - System.currentTimeMillis()).coerceAtLeast(0L))
-                order = nx.first; pos = nx.second
-                saveOrder(order, pos, System.currentTimeMillis())
+                if (nextBucketId != bucketId) {
+                    Log.i("Clearway", "[photo] sequence transition $bucketId -> $nextBucketId (${nextPool.size} photos, next change ${NightSchedule.fmt(nextChange)})")
+                }
+                bucketId = nextBucketId; pool = nextPool; bucketChangeMs = nextChange
+                order = nextOrder; pos = nextPos
+                saveOrder(order, pos, System.currentTimeMillis(), bucketId)
                 val f = ready
                 ready = null
                 if (f != null) request(f)
@@ -479,8 +595,8 @@ object PhotoBg {
         }
     }
 
-    private fun advance(order: IntArray, pos: Int): Pair<IntArray, Int> =
-        if (pos + 1 < order.size) order to pos + 1 else freshOrder(order.size, avoidFirst = order[pos]) to 0
+    private fun advance(order: IntArray, pos: Int, pool: List<Int>): Pair<IntArray, Int> =
+        if (pos + 1 < order.size) order to pos + 1 else freshOrder(pool, avoidFirst = order[pos]) to 0
 }
 
 object ThemeThumbs {

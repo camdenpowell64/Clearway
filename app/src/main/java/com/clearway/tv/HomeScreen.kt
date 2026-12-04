@@ -217,7 +217,7 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(photoDef?.id, dockMetrics.dockWidth) {
+    LaunchedEffect(photoDef?.id, dockMetrics.dockWidth, resumeTick, WeatherRepo.sunVersion) {
         if (photoDef != null) {
             PillLensState.dockWidthDp = dockMetrics.dockWidth.value
             PhotoBg.rebakeDockIfNeeded(context, photoDef)

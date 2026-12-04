@@ -57,11 +57,13 @@ object Theme {
             try {
                 val t0 = SystemClock.elapsedRealtime()
                 val man = withContext(Dispatchers.IO) { PhotoManifest.load(app, def) }
-                val order = PhotoBg.freshOrder(man.photos.size)
+                val now = System.currentTimeMillis()
+                val (bucketId, pool, _) = PhotoBg.activeSlot(app, def, man, now)
+                val order = PhotoBg.freshOrder(pool)
                 val frame = withContext(GlyphRenderDispatcher) { PhotoBg.decode(app, def, man, man.photos[order[0]], order[0]) }
                 val prev = Prefs.colorway
                 fromId = prev
-                PhotoBg.saveOrder(order, 0, System.currentTimeMillis())
+                PhotoBg.saveOrder(order, 0, now, bucketId)
                 if (photoThemeById(prev) == null) { PhotoBg.clear(); PhotoBg.install(frame) } else PhotoBg.request(frame)
                 Prefs.colorway = def.id
                 Log.i("Clearway", "[theme] ${def.id} applied in ${SystemClock.elapsedRealtime() - t0}ms")

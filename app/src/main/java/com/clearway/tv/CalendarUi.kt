@@ -133,11 +133,11 @@ object CalAgenda {
         private set
 
     val warm = SheetWarm()
-    val startTomorrow: Boolean get() = warm.variant == 1
+    val startDayOffset: Int get() = warm.variant
 
-    fun open(tomorrow: Boolean = false) {
+    fun open(dayOffset: Int = 0) {
         if (isOpen) return
-        warm.onOpen(if (tomorrow) 1 else 0)
+        warm.onOpen(dayOffset)
         isOpen = true
         Log.i(TAG, "[cal] agenda open")
     }
@@ -149,33 +149,42 @@ object CalAgenda {
     }
 }
 
-private class PillInfo(val caption: String, val title: String, val time: String?, val soon: Boolean, val tomorrow: Boolean = false)
+private val CAL_PILL_DAY_FMT = java.time.format.DateTimeFormatter.ofPattern("EEE")
 
-private fun tomorrowInfo(snap: CalSnapshot, nowMs: Long, use24h: Boolean): PillInfo? {
-    val now = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault())
-    if (now.toLocalTime() < CAL_TOMORROW_AFTER) return null
-    val o = snap.day(now.toLocalDate().plusDays(1))?.timed?.firstOrNull() ?: return null
-    return PillInfo(CAL_PILL_TOMORROW_PREFIX + fmtMs(o.startMs, use24h), o.title, null, false, tomorrow = true)
+private class PillInfo(val caption: String, val title: String, val time: String?, val soon: Boolean, val dayOffset: Int = 0)
+
+private fun upcomingInfo(snap: CalSnapshot, nowMs: Long, use24h: Boolean): PillInfo? {
+    val today = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalDate()
+    for (offset in 1..7) {
+        val date = today.plusDays(offset.toLong())
+        val o = snap.anyDay(date)?.timed?.firstOrNull() ?: continue
+        val prefix = if (offset == 1) CAL_PILL_TOMORROW_PREFIX else "${date.format(CAL_PILL_DAY_FMT)} \u00B7 "
+        return PillInfo(prefix + fmtMs(o.startMs, use24h), o.title, null, false, dayOffset = offset)
+    }
+    return null
 }
 
 private fun pillInfo(snap: CalSnapshot, nowMs: Long, use24h: Boolean): PillInfo? {
-    val day = snap.day(Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalDate()) ?: return null
+    val today = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalDate()
+    val day = snap.anyDay(today)
     val nowMin = nowMs / 60_000L * 60_000L
     fun endOf(o: CalOcc) = if (o.endMs > o.startMs) o.endMs else o.startMs + CAL_NOW_GRACE_MINUTES * 60_000L
     var current: CalOcc? = null
     var next: CalOcc? = null
-    for (o in day.timed) {
-        if (endOf(o) <= nowMin) continue
-        if (o.startMs <= nowMin) {
-            if (o.endMs - o.startMs <= CAL_PILL_MAX_INPROGRESS_MINUTES * 60_000L) current = o
-        } else if (next == null) next = o
+    if (day != null) {
+        for (o in day.timed) {
+            if (endOf(o) <= nowMin) continue
+            if (o.startMs <= nowMin) {
+                if (o.endMs - o.startMs <= CAL_PILL_MAX_INPROGRESS_MINUTES * 60_000L) current = o
+            } else if (next == null) next = o
+        }
     }
     if (current != null && next != null && next.startMs - nowMin <= CAL_SOON_MINUTES * 60_000L) current = null
     current?.let { o ->
         val caption = if (o.endMs > o.startMs) CAL_PILL_NOW_PREFIX + fmtMs(o.endMs, use24h) else "Now"
         return PillInfo(caption, o.title, null, false)
     }
-    val o = next ?: return tomorrowInfo(snap, nowMs, use24h)
+    val o = next ?: return upcomingInfo(snap, nowMs, use24h)
     val minutes = (o.startMs - nowMin + 59_999L) / 60_000L
     return if (minutes <= CAL_COUNTDOWN_MAX_MINUTES) PillInfo(CAL_PILL_IN_PREFIX + longMin(minutes), o.title, fmtMs(o.startMs, use24h), minutes <= CAL_SOON_MINUTES)
     else PillInfo(CAL_PILL_AT_PREFIX + fmtMs(o.startMs, use24h), o.title, null, false)
@@ -228,7 +237,7 @@ fun CalendarPill(modifier: Modifier = Modifier) {
     val info = remember(snap, nowMs, enabled, use24h) { if (enabled) pillInfo(snap, nowMs, use24h) else null }
     val visible = info != null
     LaunchedEffect(snap) { withContext(Dispatchers.Default) { AgendaCache.warm(snap) } }
-    SideEffect { if (CalPill.visible != visible) CalPill.visible = visible; CalAgenda.warm.predicted = if (info?.tomorrow == true) 1 else 0 }
+    SideEffect { if (CalPill.visible != visible) CalPill.visible = visible; CalAgenda.warm.predicted = info?.dayOffset ?: 0 }
     LaunchedEffect(visible) {
         if (!visible && CalPill.focused) {
             CalPill.focused = false
@@ -276,7 +285,7 @@ fun CalendarPill(modifier: Modifier = Modifier) {
                 }
                 true
             }
-            .clickable(interactionSource = interaction, indication = null) { CalAgenda.open(info.tomorrow) }
+            .clickable(interactionSource = interaction, indication = null) { CalAgenda.open(info.dayOffset) }
             .padding(start = CAL_PILL_PAD_START, end = CAL_PILL_PAD_END),
         horizontalArrangement = Arrangement.spacedBy(CAL_PILL_GAP),
         verticalAlignment = Alignment.CenterVertically,
@@ -428,7 +437,7 @@ private fun AgendaSheet(active: State<Boolean>) {
     val use24h = UserConfig.use24HourClock
     val todayDate = remember(nowMs) { Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalDate() }
     val allDays = remember(snap) { (snap.days + snap.monthDays).distinctBy { it.date }.sortedBy { it.date } }
-    var dayDate by remember { mutableStateOf(todayDate.plusDays(if (CalAgenda.startTomorrow) 1L else 0L)) }
+    var dayDate by remember { mutableStateOf(todayDate.plusDays(CalAgenda.startDayOffset.toLong())) }
     val dayIdx = remember(allDays, dayDate) { allDays.indexOfFirst { it.date == dayDate }.takeIf { it >= 0 } ?: 0 }
     val day = allDays.getOrNull(dayIdx)
     val isToday = day != null && day.date == todayDate

@@ -7,6 +7,11 @@ object Greeting {
     private val NAMED_TEMPLATES = listOf(
         "Welcome, %s",
         "Welcome home, %s",
+        "Welcome back, %s",
+        "Make yourself at home, %s",
+        "Settle in, %s",
+        "Time to unwind, %s",
+        "Sit back and relax, %s",
         "Howdy, %s",
         "Howdy-do, %s",
         "Hiya, %s",
@@ -148,7 +153,7 @@ object Greeting {
 
     fun next(context: Context, name: String = UserConfig.ownerName): String {
         val trimmed = name.trim()
-        val pool = if (trimmed.isNotEmpty()) NAMED_TEMPLATES + GENERAL_TEMPLATES else GENERAL_TEMPLATES
+        val pool = if (trimmed.isNotEmpty()) NAMED_TEMPLATES else GENERAL_TEMPLATES
         val prefs = context.getSharedPreferences("greeting", Context.MODE_PRIVATE)
         val last = prefs.getString("last", null)
         val options = pool.filter { it != last && it !in recent }.ifEmpty { pool.filter { it != last }.ifEmpty { pool } }

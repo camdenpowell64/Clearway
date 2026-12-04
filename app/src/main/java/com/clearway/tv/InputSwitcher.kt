@@ -91,7 +91,7 @@ object InputSwitcher {
     }
 
     internal fun resolveInputId(context: Context, hdmi: TileAction.Hdmi): String? {
-        hdmi.inputIdOverride?.takeIf { it.isNotBlank() }?.let { return it }
+        hdmi.inputIdOverride?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }?.let { return it }
         val inputs = hdmiInputs(context)
         val wanted = "hdmi${hdmi.port}"
         fun norm(info: TvInputInfo) = info.loadLabel(context).toString().lowercase().replace(" ", "")

@@ -115,6 +115,9 @@ object UserConfigCodec {
 
     fun fromJson(raw: String): UserConfigData? = runCatching { fromJson(JSONObject(raw)) }.getOrNull()
 
+    private fun JSONObject.optCleanString(key: String): String =
+        if (isNull(key)) "" else optString(key, "").trim().let { if (it.equals("null", ignoreCase = true)) "" else it }
+
     fun fromJson(j: JSONObject): UserConfigData {
         val wObj = j.optJSONObject("weather")
         val lat = wObj?.optDouble("lat", Double.NaN)?.takeIf { !it.isNaN() && it in -90.0..90.0 }
@@ -161,8 +164,8 @@ object UserConfigCodec {
                     val label = o.optString("label", "").trim().take(28).ifEmpty { if (kind == "app") "App" else "HDMI ${i + 1}" }
                     val id = o.optString("id", "").trim().ifEmpty { "tile_${i + 1}" }
                     val hdmiPort = if (kind == "hdmi") o.optInt("hdmiPort", i + 1).coerceIn(1, 16) else null
-                    val hdmiInputId = if (kind == "hdmi") o.optString("hdmiInputId", "").trim().ifEmpty { null } else null
-                    val appPkg = if (kind == "app") o.optString("appPackage", "").trim().ifEmpty { null } else null
+                    val hdmiInputId = if (kind == "hdmi") o.optCleanString("hdmiInputId").ifEmpty { null } else null
+                    val appPkg = if (kind == "app") o.optCleanString("appPackage").ifEmpty { null } else null
                     if (kind == "app" && appPkg == null) continue
                     val iconKey = o.optString("iconKey", if (kind == "app") "app_icon" else "hdmi").trim().ifEmpty { "hdmi" }
                     val scale = o.optDouble("iconScale", 1.0).toFloat().coerceIn(0.5f, 1.8f)

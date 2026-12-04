@@ -87,6 +87,7 @@ object Prefs {
         set(v) { colorwayRaw = v }
 
     var photoOrder by StringPref("photoOrder")
+    var photoBucket by StringPref("photoBucket")
     var photoPos by IntPref("photoPos", 0)
     var photoSwapAt: Long
         get() = sp.getLong("photoSwapAt", 0L)

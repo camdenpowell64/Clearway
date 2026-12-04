@@ -88,18 +88,28 @@ object LineImages {
         }
         val lines = l.lineCount
         val lineH = spec.lineHPx
-        val height = Math.ceil((lines * lineH).toDouble()).toInt()
-        val bmp = Bitmap.createBitmap(w, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
         val fm = paint.fontMetrics
         val glyphH = fm.descent - fm.ascent
+        val bottomPad = Math.ceil(maxOf(0f, fm.bottom - fm.descent).toDouble()).toInt() + 2
+        val height = Math.ceil((lines * lineH).toDouble()).toInt() + bottomPad
+        val bmp = Bitmap.createBitmap(w, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
         for (i in 0 until lines) {
-            // Glyphs centred in the line box (LineHeightStyle.Alignment.Center): shift this line's baseline there, clipped to its own band.
+            // Render each wrapped line in isolation so adjacent lines' ascenders/descenders never bleed across bands.
+            val start = l.getLineStart(i)
+            val ellipsized = l.getEllipsisCount(i) > 0
+            val rawEnd = if (ellipsized) start + l.getEllipsisStart(i) else l.getLineEnd(i)
+            var end = rawEnd
+            while (end > start && text[end - 1].isWhitespace()) end--
+            val lineText = SpannableStringBuilder(text.subSequence(start, end))
+            if (ellipsized) lineText.append('\u2026')
+            val single = StaticLayout.Builder.obtain(lineText, 0, lineText.length, paint, w.coerceAtLeast(1))
+                .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setMaxLines(1)
+                .build()
             val target = i * lineH + (lineH - glyphH) / 2f - fm.ascent
             canvas.save()
-            canvas.clipRect(0f, i * lineH, w.toFloat(), (i + 1) * lineH)
-            canvas.translate(0f, target - l.getLineBaseline(i))
-            l.draw(canvas)
+            canvas.translate(0f, target - single.getLineBaseline(0))
+            single.draw(canvas)
             canvas.restore()
         }
         // Photo themes: a soft dark halo (the text's blurred alpha, pre-rendered here, so nothing blurs at draw time), drawn black behind the text.
