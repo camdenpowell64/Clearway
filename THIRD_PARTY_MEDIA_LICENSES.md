@@ -55,6 +55,13 @@ The bundled photo themes in `app/src/main/assets/themes/` are individually licen
 | `38.webp` | Night View of Dubai from the Burj Khalifa | Khari Ascutia | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Night_view_of_Dubai_from_the_Burj_Khalifa,_April_2012_(31004629).jpg |
 | `39.webp` | Marina Bay at Night, Singapore | Irwan Shah Bin Abdullah | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Marina-bay-at_night_singapore-May_1_2009.jpg |
 | `40.webp` | Night London Panorama with Full Moon | Dimitry B. | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Night_London_Panorama_with_Full_Moon_-_Flickr_-_Dimitry_B.jpg |
+| `41.webp` | Alpenglow Maroon Bells, Maroon Lake, Colorado | John Fowler | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Alpenglow_Maroon_Bells,_Maroon_Lake,_Colorado.jpg |
+| `42.webp` | Twilight over Ratchadamri District Skyline, Bangkok | Sergei Gussev | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Twilight_over_the_modern_city_skyline_in_Ratchadamri_district,_Bangkok,_Thailand,_July_2019_-_Flickr_-_sergei.gussev.jpg |
+| `43.webp` | Ocean Horizon Sunset Reflection | Public Domain / CC0 Contributor (Wikimedia Commons) | CC0 1.0 Universal | https://commons.wikimedia.org/wiki/File:Sunset_sky_water.jpg |
+| `44.webp` | Andean City Lights at Twilight | Dave Gonzalez (Mr G Photoimaging) | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Andean_City_Lights_(125918379).jpeg |
+| `45.webp` | City Skyline at Dusk | Manoel Amaro | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Dusk_(98925043).jpeg |
+| `46.webp` | Paris Aerial at Dusk (The City of Lights) | Bruno Cubateli | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Photographing_Paris_The_City_Of_Lights_(246349493).jpeg |
+| `47.webp` | Crimson Sunset over Gay Street Bridge, Knoxville | Brian Stansberry | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Knoxville-sunset-from-Gay-Street-bridge-tn1.jpg |
 
 ## Space Theme (`app/src/main/assets/themes/space/`)
 
